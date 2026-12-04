@@ -1,4 +1,4 @@
-import { ApiProperty, ApiSchema } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
 import { ImageResponse } from '../../media/dto/image.response';
 import { OpenStateResponse } from '../../theaters/dto/open-state.response';
 import { TheaterPhoneResponse } from '../../theaters/dto/theater-phone.response';
@@ -18,14 +18,14 @@ export class TheaterCardResponse {
   @ApiProperty({ type: 'integer', example: 1, description: 'Theater id.' })
   id!: number;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     type: String,
     nullable: false,
     example: 'cairo-festival-city',
     description:
-      "The theater's slug, the address of its page (`/theaters/{slug}`). It follows the name; an old slug still finds the theater, so link with this one.",
+      "The theater's slug, the address of its page (`/theaters/{slug}`). It follows the name; an old slug still finds the theater, so link with this one. Optional in the home-page contract (added after it, so additive); always sent by this API.",
   })
-  slug!: string;
+  slug?: string;
 
   @ApiProperty({ type: String, example: 'Maqady Zamalek', description: 'Name.' })
   name!: string;

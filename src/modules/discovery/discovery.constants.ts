@@ -38,3 +38,7 @@ export const WEEKEND_LAST_WEEKDAY = 6;
 
 /** The Movies page people facet lists at most this many cast members (#29); `peopleTotal` counts all. */
 export const PEOPLE_FACET_LIMIT = 30;
+
+/** The `{id}` of a public movie or theater route (route descriptions). */
+export const ID_OR_SLUG_NOTE =
+  "`{id}` is the slug (`the-blue-elephant`), an old slug kept after a rename, or the numeric id; anything else is `404 NOT_FOUND`. The response's `slug` is the current one: a page reached by an old slug or an id should redirect to it.";

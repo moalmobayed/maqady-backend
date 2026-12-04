@@ -23,6 +23,7 @@ function theater(
 ): TheaterDetails {
   return {
     id,
+    slug: `theater-${id}`,
     name,
     status: 'active',
     defaultPrices: null,

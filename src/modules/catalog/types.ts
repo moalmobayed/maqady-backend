@@ -406,6 +406,7 @@ export interface StaffRef {
 /** A movie as the admin editor shows it (PRD A2). */
 export interface AdminMovie {
   readonly id: number;
+  readonly slug: string;
   readonly title: string;
   readonly status: MovieStatus;
   readonly synopsis: string | null;
@@ -436,6 +437,7 @@ export interface AdminMovie {
 /** A row of the admin movie list (PRD A2). */
 export interface AdminMovieListItem {
   readonly id: number;
+  readonly slug: string;
   readonly title: string;
   readonly status: MovieStatus;
   readonly ageRating: AgeRating;
@@ -583,6 +585,7 @@ export interface PersonCredit {
 /** A person as the admin editor shows them (PRD A3). */
 export interface AdminPerson {
   readonly id: number;
+  readonly slug: string;
   readonly fullName: string;
   readonly birthDate: CalendarDate | null;
   readonly birthPlace: string | null;
@@ -608,6 +611,7 @@ export interface KnownForMovie {
 /** A row of the admin people list. */
 export interface AdminPersonListItem {
   readonly id: number;
+  readonly slug: string;
   readonly fullName: string;
   readonly photo: StoredImage | null;
   readonly roles: readonly CreditRole[];

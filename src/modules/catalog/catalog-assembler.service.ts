@@ -107,6 +107,7 @@ export class CatalogAssembler {
       const count = countsById.get(row.id);
       return {
         id: row.id,
+        slug: slugOf(row),
         title: row.title,
         status: row.status,
         ageRating: row.age_rating,
@@ -247,6 +248,7 @@ export class CatalogAssembler {
       const summary = summariesById.get(row.id);
       return {
         id: row.id,
+        slug: slugOf(row),
         fullName: row.full_name,
         photo: imageOf(images, row.photo_image_id),
         roles: inRoleOrder([
@@ -302,6 +304,7 @@ export class CatalogAssembler {
 function movieFields(row: MovieRow) {
   return {
     id: row.id,
+    slug: slugOf(row),
     title: row.title,
     status: row.status,
     synopsis: row.synopsis,
@@ -321,6 +324,7 @@ function movieFields(row: MovieRow) {
 function personFields(row: PersonRow, images: ReadonlyMap<number, StoredImage>) {
   return {
     id: row.id,
+    slug: slugOf(row),
     fullName: row.full_name,
     birthDate: row.birth_date,
     birthPlace: row.birth_place,

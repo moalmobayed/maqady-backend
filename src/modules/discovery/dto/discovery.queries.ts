@@ -4,7 +4,6 @@ import {
   IsArray,
   IsBoolean,
   IsIn,
-  IsInt,
   IsOptional,
   IsString,
   Length,
@@ -18,7 +17,13 @@ import { IsCinemaDate } from '../../showtimes/dto/showtime.validators';
 import { GENRE_SLUG_PATTERN, MAX_GENRES_FILTER, MAX_PEOPLE_FILTER } from '../discovery.constants';
 import { SHOW_DATES } from '../enums';
 import type { ShowDate } from '../types';
-import { CommaSeparated, CommaSeparatedIds, QueryBoolean, TrimQuery } from './discovery.transforms';
+import { IsIdOrSlug } from '../../../common/slugs/is-id-or-slug';
+import {
+  CommaSeparated,
+  CommaSeparatedIdsOrSlugs,
+  QueryBoolean,
+  TrimQuery,
+} from './discovery.transforms';
 
 /** `GET /genres?status=&cursor=&limit=`. */
 export class GenreListQuery extends PageQuery {
@@ -77,15 +82,15 @@ export class MovieListQuery extends PageQuery {
 
   @ApiPropertyOptional({
     type: String,
-    example: '4,9',
-    description: `Person ids, comma-separated (at most ${MAX_PEOPLE_FILTER}): movies crediting any of them; empty is no filter (the cast filter, and the links from a movie's credits).`,
+    example: 'ahmed-helmy,9',
+    description: `People, comma-separated (at most ${MAX_PEOPLE_FILTER}): each a person's slug, an old slug or the id. Movies crediting any of them; empty is no filter (the cast filter, and the links from a movie's credits). An unknown slug is \`VALIDATION_FAILED\`; an unknown id matches no movie.`,
   })
-  @CommaSeparatedIds()
+  @CommaSeparatedIdsOrSlugs()
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(MAX_PEOPLE_FILTER)
-  @IsInt({ each: true, message: 'each person must be a person id' })
-  people?: number[];
+  @IsIdOrSlug({ each: true, message: 'each person must be a person id or slug' })
+  people?: (number | string)[];
 
   @ApiPropertyOptional({
     enum: SHOW_DATES,

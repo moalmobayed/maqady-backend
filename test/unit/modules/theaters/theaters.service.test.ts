@@ -1,3 +1,4 @@
+import type { SlugService } from '../../../../src/common/slugs/slug.service';
 import type { AuditService } from '../../../../src/common/audit/audit.service';
 import type { StaffPrincipal } from '../../../../src/common/auth/types';
 import type { TransactionRepository } from '../../../../src/common/database/transaction.repository';
@@ -19,6 +20,7 @@ const NOW = new Date('2026-10-16T12:00:00+03:00');
 function theaterRow(overrides: Partial<TheaterRow> = {}): TheaterRow {
   return {
     id: 1,
+    slug: 'maqady-zamalek',
     name: 'Maqady Zamalek',
     status: 'draft',
     address: '26 July Street',
@@ -87,6 +89,10 @@ describe('TheatersService (collaborators mocked)', () => {
       run: <T>(fn: () => Promise<T>) => fn(),
     } as unknown as TransactionRepository;
     service = new TheatersService(
+      {
+        forNew: jest.fn().mockResolvedValue('the-slug'),
+        forRename: jest.fn().mockResolvedValue(null),
+      } as unknown as SlugService,
       theaters as unknown as TheatersRepository,
       {} as TheaterHoursRepository,
       photos as unknown as TheaterPhotosRepository,

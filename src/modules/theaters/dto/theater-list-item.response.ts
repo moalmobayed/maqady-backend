@@ -11,6 +11,15 @@ export class TheaterListItemResponse {
   @ApiProperty({ type: 'integer', example: 1, description: 'Theater id.' })
   id!: number;
 
+  @ApiProperty({
+    type: String,
+    nullable: false,
+    example: 'maqady-heliopolis',
+    description:
+      "The theater's slug, its public page's address (`/theaters/{slug}`): lowercase words joined by hyphens, following the name; an old one keeps redirecting after a rename.",
+  })
+  slug!: string;
+
   @ApiProperty({ type: String, example: 'Maqady Zamalek', description: 'Theater name.' })
   name!: string;
 

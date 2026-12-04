@@ -97,6 +97,7 @@ describe('The public showtime lists', () => {
       expect(body.theaters).toEqual([
         {
           id: theaters.downtown,
+          slug: 'maqady-downtown',
           name: 'maqady Downtown',
           district: 'Downtown',
           city: 'Cairo',
@@ -104,6 +105,7 @@ describe('The public showtime lists', () => {
         },
         {
           id: theaters.zamalek,
+          slug: 'maqady-zamalek',
           name: 'Maqady Zamalek',
           district: 'Zamalek',
           city: 'Cairo',
@@ -217,7 +219,7 @@ describe('The public showtime lists', () => {
         });
         expect(response.headers['cache-control']).toBe('no-store');
       }
-      expect((await get('/movies/abc/showtimes')).status).toBe(400);
+      expect((await get('/movies/a_b/showtimes')).status).toBe(400);
     });
 
     it('needs no token, and may be cached for a minute', async () => {

@@ -12,6 +12,15 @@ export class AdminMovieListItemResponse {
   @ApiProperty({
     type: String,
     nullable: false,
+    example: 'the-last-lighthouse',
+    description:
+      "The movie's slug, its public page's address (`/movies/{slug}`): lowercase words joined by hyphens, following the title; an old one keeps redirecting after a rename.",
+  })
+  slug!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: false,
     example: 'The Last Lighthouse',
     description: 'Title.',
   })

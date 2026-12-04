@@ -27,12 +27,13 @@ export class SlugsRepository {
   async takenLike(kind: SlugKind, base: string, ownerId: number | null): Promise<Set<string>> {
     const { table, aliasTable, ownerColumn } = SLUG_TABLES[kind];
     const executor = this.db.executor();
+    const pattern = `${escapeLike(base)}-%`;
     const current = executor(table)
       .select<{ slug: string }[]>('slug')
-      .where((where) => where.where('slug', base).orWhere('slug', 'like', `${base}-%`));
+      .whereRaw('(slug = ? OR slug LIKE ?)', [base, pattern]);
     const old = executor(aliasTable)
       .select<{ slug: string }[]>('slug')
-      .where((where) => where.where('slug', base).orWhere('slug', 'like', `${base}-%`));
+      .whereRaw('(slug = ? OR slug LIKE ?)', [base, pattern]);
     if (ownerId !== null) {
       current.whereNot('id', ownerId);
       old.whereNot(ownerColumn, ownerId);
@@ -78,4 +79,30 @@ export class SlugsRepository {
       .where({ slug });
     return row?.id;
   }
+
+  /** Slug → id of the rows whose current slug is one of these. Index path: `uq_<table>_slug`. */
+  async findIdsBySlugs(kind: SlugKind, slugs: readonly string[]): Promise<Map<string, number>> {
+    if (slugs.length === 0) return new Map();
+    const rows = await this.db
+      .executor()(SLUG_TABLES[kind].table)
+      .select<{ id: number; slug: string }[]>('id', 'slug')
+      .whereIn('slug', [...slugs]);
+    return new Map(rows.map((row) => [row.slug, row.id]));
+  }
+
+  /** Old slug → id of its row. Index path: `uq_<alias table>_slug`. */
+  async findIdsByAliases(kind: SlugKind, slugs: readonly string[]): Promise<Map<string, number>> {
+    if (slugs.length === 0) return new Map();
+    const { aliasTable, ownerColumn } = SLUG_TABLES[kind];
+    const rows = await this.db
+      .executor()(aliasTable)
+      .select<{ id: number; slug: string }[]>({ id: ownerColumn, slug: 'slug' })
+      .whereIn('slug', [...slugs]);
+    return new Map(rows.map((row) => [row.slug, row.id]));
+  }
+}
+
+/** `base` with LIKE's wildcards and escape character taken literally. */
+function escapeLike(base: string): string {
+  return base.replace(/[\\%_]/g, (char) => `\\${char}`);
 }

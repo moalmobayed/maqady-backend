@@ -356,12 +356,12 @@ describe('GET /home with a ticker source (the seam U8b fills)', () => {
           provide: HomeTickerSource,
           useValue: new FixedTickerSource([
             {
-              movie: { id: 1, title: 'The Last Lighthouse' },
+              movie: { id: 1, slug: 'the-last-lighthouse', title: 'The Last Lighthouse' },
               nextShowtime: {
                 id: 501,
                 startsAt,
                 cinemaDate: '2026-10-16',
-                theater: { id: 1, name: 'Maqady Zamalek' },
+                theater: { id: 1, slug: 'maqady-zamalek', name: 'Maqady Zamalek' },
               },
             },
           ]),
@@ -378,12 +378,12 @@ describe('GET /home with a ticker source (the seam U8b fills)', () => {
     const body = expectStatus(await testApp.http().get(HOME), 200).body as HomeResponse;
     expect(body.ticker).toEqual([
       {
-        movie: { id: 1, title: 'The Last Lighthouse' },
+        movie: { id: 1, slug: 'the-last-lighthouse', title: 'The Last Lighthouse' },
         nextShowtime: {
           id: 501,
           startsAt: '2026-10-16T16:15:00+03:00',
           cinemaDate: '2026-10-16',
-          theater: { id: 1, name: 'Maqady Zamalek' },
+          theater: { id: 1, slug: 'maqady-zamalek', name: 'Maqady Zamalek' },
         },
       },
     ]);

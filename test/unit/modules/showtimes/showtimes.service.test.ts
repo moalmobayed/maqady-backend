@@ -51,9 +51,16 @@ const HALL: HallSummary = {
   createdAt: NOW,
   updatedAt: NOW,
 };
-const THEATER: TheaterSummary = { id: 2, name: 'Zamalek', status: 'active', defaultPrices: PRICES };
+const THEATER: TheaterSummary = {
+  id: 2,
+  slug: 'zamalek',
+  name: 'Zamalek',
+  status: 'active',
+  defaultPrices: PRICES,
+};
 const MOVIE: MovieRef = {
   id: 9,
+  slug: 'movie-9',
   title: 'The Nile Light',
   status: 'now_showing',
   runtimeMinutes: 120,

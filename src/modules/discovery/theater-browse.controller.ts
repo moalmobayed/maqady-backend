@@ -6,10 +6,11 @@ import {
   ApiErrorResponses,
   REQUEST_ID_RESPONSE_HEADER,
 } from '../../common/swagger/error-responses';
-import { TheaterIdParams } from '../theaters/dto/theater-id.params';
+import { SlugService } from '../../common/slugs/slug.service';
+import { IdOrSlugParams } from './dto/id-or-slug.params';
 import { DiscoveryCacheInterceptor } from './discovery-cache.interceptor';
 import { DiscoveryResponseMapper } from './discovery-response.mapper';
-import { PUBLIC_READ_NOTE } from './discovery.constants';
+import { PUBLIC_READ_NOTE, ID_OR_SLUG_NOTE } from './discovery.constants';
 import { PublicTheaterListQuery } from './dto/discovery.queries';
 import { PublicTheaterPageResponse, PublicTheaterResponse } from './dto/public-theater.response';
 import { TheaterBrowseService } from './theater-browse.service';
@@ -23,6 +24,7 @@ export class TheaterBrowseController {
   constructor(
     private readonly theaters: TheaterBrowseService,
     private readonly mapper: DiscoveryResponseMapper,
+    private readonly slugs: SlugService,
   ) {}
 
   @Get()
@@ -52,7 +54,7 @@ export class TheaterBrowseController {
   @Get(':id')
   @ApiOperation({
     summary: "A theater's page",
-    description: `${PUBLIC_READ_NOTE}\n\nThe theater's details, gallery, open state, weekly hours and the special dates of the next 7 cinema days. Phones, email and the WhatsApp number (with its ready \`whatsappUrl\`) appear only when the theater shows its contacts (\`phones\` is empty and \`email\`, \`whatsapp\` and \`whatsappUrl\` are null otherwise). \`postalCode\` goes with the city ("Cairo 11211"). A draft, a paused or an unknown theater is \`404 NOT_FOUND\`. \`halls\` lists its active halls by name (seats and wheelchair spaces), and \`hallCount\` is their number. Its showtimes are \`GET /theaters/{id}/showtimes\`.`,
+    description: `${PUBLIC_READ_NOTE}\n\n${ID_OR_SLUG_NOTE}\n\nThe theater's details, gallery, open state, weekly hours and the special dates of the next 7 cinema days. Phones, email and the WhatsApp number (with its ready \`whatsappUrl\`) appear only when the theater shows its contacts (\`phones\` is empty and \`email\`, \`whatsapp\` and \`whatsappUrl\` are null otherwise). \`postalCode\` goes with the city ("Cairo 11211"). A draft, a paused or an unknown theater is \`404 NOT_FOUND\`. \`halls\` lists its active halls by name (seats and wheelchair spaces), and \`hallCount\` is their number. Its showtimes are \`GET /theaters/{id}/showtimes\`.`,
   })
   @ApiOkResponse({
     type: PublicTheaterResponse,
@@ -60,7 +62,8 @@ export class TheaterBrowseController {
     headers: REQUEST_ID_RESPONSE_HEADER,
   })
   @ApiErrorResponses('VALIDATION_FAILED', 'NOT_FOUND', 'SERVICE_UNAVAILABLE')
-  async getPublicTheater(@Param() params: TheaterIdParams): Promise<PublicTheaterResponse> {
-    return this.mapper.theater(await this.theaters.find(params.id));
+  async getPublicTheater(@Param() params: IdOrSlugParams): Promise<PublicTheaterResponse> {
+    const id = await this.slugs.require('theater', params.id);
+    return this.mapper.theater(await this.theaters.find(id));
   }
 }

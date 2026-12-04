@@ -547,6 +547,7 @@ describe('Admin people routes (integration)', () => {
       expect(next.body.items).toEqual([
         {
           id: zed.id,
+          slug: 'zed-amr',
           fullName: 'Zed Amr',
           photo: null,
           roles: ['actor', 'producer'],

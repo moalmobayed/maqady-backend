@@ -316,6 +316,7 @@ export interface TheaterAdminView {
 /** One row of the admin theater list (PRD A4). */
 export interface TheaterListEntry {
   readonly id: number;
+  readonly slug: string;
   readonly name: string;
   readonly status: TheaterStatus;
   readonly address: string;

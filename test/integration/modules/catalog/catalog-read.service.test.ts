@@ -210,7 +210,7 @@ describe('CatalogReadService, the reads U7 and U8 build on (integration)', () =>
         role: 'actor',
         characterName: 'Sailor',
         position: 0,
-        person: { id: actorId, fullName: 'Karim Fahmy', photo: null },
+        person: { id: actorId, slug: 'karim-fahmy', fullName: 'Karim Fahmy', photo: null },
       },
     ]);
     expect(details!.heroVideo).toEqual(
@@ -251,7 +251,13 @@ describe('CatalogReadService, the reads U7 and U8 build on (integration)', () =>
   it('lists only people credited on a public movie, with the union of their roles', async () => {
     const people = await reads.listPublicPeople({}, FIRST_PAGE);
     expect(people.items).toEqual([
-      { id: actorId, fullName: 'Karim Fahmy', photo: null, roles: ['actor', 'writer'] },
+      {
+        id: actorId,
+        slug: 'karim-fahmy',
+        fullName: 'Karim Fahmy',
+        photo: null,
+        roles: ['actor', 'writer'],
+      },
     ]);
     expect(people.items.map((person) => person.id)).not.toContain(draftOnlyId);
     expect((await reads.listPublicPeople({ roleGroup: 'directors' }, FIRST_PAGE)).items).toEqual(

@@ -11,6 +11,7 @@ const AT = new Date('2026-10-16T12:00:00Z');
 
 const movie: MovieRow = {
   id: 1,
+  slug: 'the-last-lighthouse',
   title: 'The Last Lighthouse',
   status: 'draft',
   synopsis: null,
@@ -35,6 +36,7 @@ const movie: MovieRow = {
 
 const person: PersonRow = {
   id: 1,
+  slug: 'karim-fahmy',
   full_name: 'Karim Fahmy',
   birth_date: null,
   birth_place: null,

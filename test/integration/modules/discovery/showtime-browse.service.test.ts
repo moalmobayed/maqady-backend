@@ -50,6 +50,7 @@ describe('The showtime parts of the movie reads', () => {
           cinemaDate: '2026-10-16',
           theater: {
             id: world.theaters.zamalek,
+            slug: 'maqady-zamalek',
             name: 'Maqady Zamalek',
             district: 'Zamalek',
             city: 'Cairo',

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { AppError } from '../errors/app-error';
 import { Clock } from '../time/clock';
 import { firstFreeSlug, slugify } from './slugify';
 import { SlugsRepository } from './slugs.repository';
@@ -50,11 +51,53 @@ export class SlugService {
     return next;
   }
 
-  /** The id a path segment names: digits are an id, else a current slug, else an old one. */
+  /**
+   * The id a path segment names: digits are an id, else a current slug, else an old one; null
+   * when nothing matches.
+   */
   async resolve(kind: SlugKind, idOrSlug: string): Promise<number | null> {
-    if (/^[0-9]+$/.test(idOrSlug)) return Number(idOrSlug);
+    if (/^[0-9]+$/.test(idOrSlug)) {
+      const id = Number(idOrSlug);
+      return Number.isSafeInteger(id) && id > 0 ? id : null;
+    }
     const current = await this.slugs.findIdBySlug(kind, idOrSlug);
     if (current !== undefined) return current;
     return (await this.slugs.findIdByAlias(kind, idOrSlug)) ?? null;
+  }
+
+  /** `resolve`, or `NOT_FOUND` when nothing matches. */
+  async require(kind: SlugKind, idOrSlug: string): Promise<number> {
+    const id = await this.resolve(kind, idOrSlug);
+    if (id === null) throw new AppError('NOT_FOUND');
+    return id;
+  }
+
+  /**
+   * The ids of a filter's values, in order: an id stays, a slug (current or old) becomes its
+   * row's id. An unknown slug is `VALIDATION_FAILED` on `field`. Two queries at most.
+   */
+  async requireAll(
+    kind: SlugKind,
+    values: readonly (number | string)[],
+    field: string,
+  ): Promise<number[]> {
+    const slugs = [
+      ...new Set(values.filter((value): value is string => typeof value === 'string')),
+    ];
+    const found = await this.slugs.findIdsBySlugs(kind, slugs);
+    const missing = slugs.filter((slug) => !found.has(slug));
+    if (missing.length > 0) {
+      for (const [slug, id] of await this.slugs.findIdsByAliases(kind, missing))
+        found.set(slug, id);
+    }
+    const unknown = slugs.filter((slug) => !found.has(slug));
+    if (unknown.length > 0) {
+      throw new AppError('VALIDATION_FAILED', undefined, {
+        fields: [{ field, messages: [`unknown: ${unknown.join(', ')}`] }],
+      });
+    }
+    return [
+      ...new Set(values.map((value) => (typeof value === 'number' ? value : found.get(value)!))),
+    ];
   }
 }

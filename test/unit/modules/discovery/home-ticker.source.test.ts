@@ -23,7 +23,15 @@ function showtime(id: number, movieId: number, theaterId: number, startsAt: stri
 }
 
 function movie(id: number, title: string, status: MovieRef['status']): MovieRef {
-  return { id, title, status, runtimeMinutes: 100, ageRating: 'PG', poster: null };
+  return {
+    id,
+    slug: `movie-${id}`,
+    title,
+    status,
+    runtimeMinutes: 100,
+    ageRating: 'PG',
+    poster: null,
+  };
 }
 
 describe('ShowtimesTickerSource', () => {
@@ -35,8 +43,8 @@ describe('ShowtimesTickerSource', () => {
   beforeEach(() => {
     theaters = {
       listActive: jest.fn().mockResolvedValue([
-        { id: 1, name: 'Maqady Zamalek' },
-        { id: 2, name: 'Maqady Downtown' },
+        { id: 1, slug: 'maqady-zamalek', name: 'Maqady Zamalek' },
+        { id: 2, slug: 'maqady-downtown', name: 'Maqady Downtown' },
       ] as TheaterDetails[]),
     };
     showtimes = {
@@ -80,12 +88,12 @@ describe('ShowtimesTickerSource', () => {
     const entries = await source.tickerFor(NOW, '2026-10-16');
     expect(entries.map((entry) => entry.nextShowtime.id)).toEqual([103, 101, 105]);
     expect(entries[0]).toEqual({
-      movie: { id: 11, title: 'Early One' },
+      movie: { id: 11, slug: 'movie-11', title: 'Early One' },
       nextShowtime: {
         id: 103,
         startsAt: new Date('2026-10-16T16:15:00+03:00'),
         cinemaDate: '2026-10-16',
-        theater: { id: 2, name: 'Maqady Downtown' },
+        theater: { id: 2, slug: 'maqady-downtown', name: 'Maqady Downtown' },
       },
     });
   });

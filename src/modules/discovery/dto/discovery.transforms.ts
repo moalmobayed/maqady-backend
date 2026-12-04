@@ -18,10 +18,10 @@ export function CommaSeparated(): PropertyDecorator {
 }
 
 /**
- * `1,2` → `[1, 2]`; a part that isn't a positive whole number of at most 15 digits (so always a
- * safe integer) stays a string, so `@IsInt` refuses it with one message.
+ * `4,tom-hanks` → `[4, 'tom-hanks']`: a positive whole number of at most 15 digits (always a safe
+ * integer) becomes a number, every other part is lowercased, for an `@IsIdOrSlug({ each: true })` list.
  */
-export function CommaSeparatedIds(): PropertyDecorator {
+export function CommaSeparatedIdsOrSlugs(): PropertyDecorator {
   return Transform(({ value }: { value: unknown }) => {
     const text = Array.isArray(value) ? value.join(',') : value;
     if (typeof text !== 'string') return text;
@@ -29,7 +29,7 @@ export function CommaSeparatedIds(): PropertyDecorator {
       .split(',')
       .map((part) => part.trim())
       .filter((part) => part !== '')
-      .map((part) => (/^[1-9][0-9]{0,14}$/.test(part) ? Number(part) : part));
+      .map((part) => (/^[1-9][0-9]{0,14}$/.test(part) ? Number(part) : part.toLowerCase()));
   });
 }
 

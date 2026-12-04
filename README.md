@@ -136,7 +136,7 @@ pages and the admin dashboard.
   known password on a hosted database, writes to real storage or sends email.
 - It boots the real app on `127.0.0.1` at a free port (migrating first), creates the seed admin
   `seed-admin@maqady.local` through `StaffService` if missing, signs in through
-  `POST /api/v1/admin/auth/sessions` and drives the admin routes: validation, transactions,
+  `POST /api/v1/auth/sessions` and drives the admin routes: validation, transactions,
   idempotency, audit rows and the image pipeline all apply. Sign in to the dashboard with the
   same account (password `SEED_ADMIN_PASSWORD`, default `Maqady-seed-2026`).
 - What the default `demo` dataset adds: 6 theaters (5 published, Dokki left a draft) with weekly

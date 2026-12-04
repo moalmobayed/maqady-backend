@@ -7,6 +7,8 @@
 #   number 0 to 10.
 # - #29 (API Data Gaps Report, theater fields): `prayer_room` appended to `Facility`, and
 #   `TheaterCard.postalCode`, an optional nullable 5-digit string.
+# - Slugs: `slug`, an optional string, on `MovieCard`, `FeaturedMovieDetails`, `TheaterCard`
+#   and the `TickerItem` movie and theater.
 openapi: 3.0.3
 info:
   title: Maqady API — home page
@@ -295,6 +297,11 @@ components:
       required: [id, title, synopsis, genres, runtimeMinutes, ageRating, releaseDate, status]
       properties:
         id: { type: integer }
+        slug:
+          description: |
+            Added with slugs (optional, so additive): the address of its page (`/movies/{slug}`),
+            lowercase words joined by hyphens; an old slug still finds it. Always sent by the API.
+          type: string
         title: { type: string }
         synopsis:
           type: string
@@ -312,6 +319,11 @@ components:
       required: [id, title, poster, genres, runtimeMinutes, ageRating, releaseDate, status]
       properties:
         id: { type: integer }
+        slug:
+          description: |
+            Added with slugs (optional, so additive): the address of its page (`/movies/{slug}`),
+            lowercase words joined by hyphens; an old slug still finds it. Always sent by the API.
+          type: string
         title: { type: string }
         poster:
           description: Poster image (2:3), or null when none is set
@@ -357,6 +369,11 @@ components:
           required: [id, title]
           properties:
             id: { type: integer }
+            slug:
+              description: |
+                Added with slugs (optional, so additive): the address of its page (`/movies/{slug}`),
+                lowercase words joined by hyphens; an old slug still finds it. Always sent by the API.
+              type: string
             title: { type: string }
         nextShowtime:
           type: object
@@ -370,6 +387,11 @@ components:
               required: [id, name]
               properties:
                 id: { type: integer }
+                slug:
+                  description: |
+                    Added with slugs (optional, so additive): the address of its page (`/theaters/{slug}`),
+                    lowercase words joined by hyphens; an old slug still finds it. Always sent by the API.
+                  type: string
                 name: { type: string }
     GenreRef:
       type: object
@@ -437,6 +459,11 @@ components:
       required: [id, name, district, city, address, cover, openState, mainPhone, hallCount, facilities]
       properties:
         id: { type: integer }
+        slug:
+          description: |
+            Added with slugs (optional, so additive): the address of its page (`/theaters/{slug}`),
+            lowercase words joined by hyphens; an old slug still finds it. Always sent by the API.
+          type: string
         name: { type: string }
         district: { type: string }
         city: { type: string }

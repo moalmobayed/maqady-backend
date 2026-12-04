@@ -4,14 +4,7 @@ import { ApiProperty, ApiSchema } from '@nestjs/swagger';
 export class TickerMovieRef {
   id!: number;
 
-  @ApiProperty({
-    type: String,
-    nullable: false,
-    example: 'the-blue-elephant-3',
-    description:
-      "The movie's slug, the address of its page (`/movies/{slug}`). It follows the name; an old slug still finds the movie, so link with this one.",
-  })
-  slug!: string;
+  slug?: string;
   title!: string;
 }
 
@@ -19,14 +12,7 @@ export class TickerMovieRef {
 export class TickerTheaterRef {
   id!: number;
 
-  @ApiProperty({
-    type: String,
-    nullable: false,
-    example: 'cairo-festival-city',
-    description:
-      "The theater's slug, the address of its page (`/theaters/{slug}`). It follows the name; an old slug still finds the theater, so link with this one.",
-  })
-  slug!: string;
+  slug?: string;
   name!: string;
 }
 
@@ -51,6 +37,12 @@ export class TickerItemResponse {
     required: ['id', 'title'],
     properties: {
       id: { type: 'integer', example: 1, description: 'Movie id.' },
+      slug: {
+        type: 'string',
+        example: 'the-last-lighthouse',
+        description:
+          'The address of its page (`/movies/{slug}`). Optional in the home-page contract (added after it); always sent by this API.',
+      },
       title: { type: 'string', example: 'The Last Lighthouse', description: 'Title.' },
     },
     description: 'The movie.',
@@ -80,6 +72,12 @@ export class TickerItemResponse {
         required: ['id', 'name'],
         properties: {
           id: { type: 'integer', example: 1, description: 'Theater id.' },
+          slug: {
+            type: 'string',
+            example: 'maqady-zamalek',
+            description:
+              'The address of its page (`/theaters/{slug}`). Optional in the home-page contract (added after it); always sent by this API.',
+          },
           name: { type: 'string', example: 'Maqady Zamalek', description: 'Theater name.' },
         },
         description: 'Where it plays.',

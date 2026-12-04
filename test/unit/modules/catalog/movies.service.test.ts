@@ -1,3 +1,4 @@
+import type { SlugService } from '../../../../src/common/slugs/slug.service';
 import type { AuditService } from '../../../../src/common/audit/audit.service';
 import type { StaffPrincipal } from '../../../../src/common/auth/types';
 import type { TransactionRepository } from '../../../../src/common/database/transaction.repository';
@@ -19,6 +20,7 @@ const ACTOR: StaffPrincipal = { kind: 'staff', id: 3, sessionId: 30, role: 'admi
 function movieRow(overrides: Partial<MovieRow> = {}): MovieRow {
   return {
     id: 1,
+    slug: 'the-last-lighthouse',
     title: 'The Last Lighthouse',
     status: 'now_showing',
     synopsis: 'A synopsis.',
@@ -101,6 +103,10 @@ describe('MoviesService', () => {
     } as unknown as TransactionRepository;
     lifecycle = new MovieLifecycleRegistry();
     service = new MoviesService(
+      {
+        forNew: jest.fn().mockResolvedValue('the-slug'),
+        forRename: jest.fn().mockResolvedValue(null),
+      } as unknown as SlugService,
       movies,
       genres,
       movieMedia,

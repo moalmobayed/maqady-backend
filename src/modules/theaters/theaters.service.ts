@@ -1,3 +1,4 @@
+import { slugOf } from '../../common/slugs/slug-of';
 import { SlugService } from '../../common/slugs/slug.service';
 import { Injectable } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
@@ -80,6 +81,7 @@ export class TheatersService {
         const days = hours.get(row.id) ?? [];
         return {
           id: row.id,
+          slug: slugOf(row),
           name: row.name,
           status: row.status,
           address: row.address,

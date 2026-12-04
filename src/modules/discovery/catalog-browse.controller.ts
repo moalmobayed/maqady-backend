@@ -6,11 +6,12 @@ import {
   ApiErrorResponses,
   REQUEST_ID_RESPONSE_HEADER,
 } from '../../common/swagger/error-responses';
-import { MovieIdParams } from '../catalog/dto/movie-id.params';
+import { SlugService } from '../../common/slugs/slug.service';
 import { DiscoveryCacheInterceptor } from './discovery-cache.interceptor';
 import { DiscoveryResponseMapper } from './discovery-response.mapper';
-import { PEOPLE_FACET_LIMIT, PUBLIC_READ_NOTE } from './discovery.constants';
+import { PEOPLE_FACET_LIMIT, PUBLIC_READ_NOTE, ID_OR_SLUG_NOTE } from './discovery.constants';
 import { GenreListQuery, MovieListQuery, PublicPersonListQuery } from './dto/discovery.queries';
+import { IdOrSlugParams } from './dto/id-or-slug.params';
 import { GenreWithCountPage } from './dto/genre-with-count.response';
 import { MovieDetailsResponse } from './dto/movie-details.response';
 import { MovieCardPageResponse, SimilarMoviesResponse } from './dto/movie-lists.response';
@@ -26,6 +27,7 @@ export class CatalogBrowseController {
   constructor(
     private readonly movies: MovieBrowseService,
     private readonly mapper: DiscoveryResponseMapper,
+    private readonly slugs: SlugService,
   ) {}
 
   @Get('genres')
@@ -60,7 +62,9 @@ export class CatalogBrowseController {
       {
         status: query.status ?? 'now_showing',
         ...(query.genres === undefined ? {} : { genreSlugs: query.genres }),
-        ...(query.people === undefined ? {} : { personIds: query.people }),
+        ...(query.people === undefined
+          ? {}
+          : { personIds: await this.slugs.requireAll('person', query.people, 'people') }),
         ...(query.q === undefined ? {} : { q: query.q }),
         ...(query.showDate === undefined ? {} : { showDate: query.showDate }),
       },
@@ -72,7 +76,7 @@ export class CatalogBrowseController {
   @Get('movies/:id')
   @ApiOperation({
     summary: "A movie's page",
-    description: `${PUBLIC_READ_NOTE}\n\nThe header, the media viewer (videos and photos in display order), the synopsis, the details table and the cast and crew. A draft, an archived or an unknown movie is \`404 NOT_FOUND\`. \`showtimeSummary\` is the side panel, from showtimes of theaters open for sales still to start in the next 7 cinema days: the next one today, how many theaters show it and the lowest "from" price (empty for Coming soon). The showtimes themselves are \`GET /movies/{id}/showtimes\`.`,
+    description: `${PUBLIC_READ_NOTE}\n\n${ID_OR_SLUG_NOTE}\n\nThe header, the media viewer (videos and photos in display order), the synopsis, the details table and the cast and crew. A draft, an archived or an unknown movie is \`404 NOT_FOUND\`. \`showtimeSummary\` is the side panel, from showtimes of theaters open for sales still to start in the next 7 cinema days: the next one today, how many theaters show it and the lowest "from" price (empty for Coming soon). The showtimes themselves are \`GET /movies/{id}/showtimes\`.`,
   })
   @ApiOkResponse({
     type: MovieDetailsResponse,
@@ -80,14 +84,15 @@ export class CatalogBrowseController {
     headers: REQUEST_ID_RESPONSE_HEADER,
   })
   @ApiErrorResponses('VALIDATION_FAILED', 'NOT_FOUND', 'SERVICE_UNAVAILABLE')
-  async getPublicMovie(@Param() params: MovieIdParams): Promise<MovieDetailsResponse> {
-    return this.mapper.movieDetails(await this.movies.findMovie(params.id));
+  async getPublicMovie(@Param() params: IdOrSlugParams): Promise<MovieDetailsResponse> {
+    const id = await this.slugs.require('movie', params.id);
+    return this.mapper.movieDetails(await this.movies.findMovie(id));
   }
 
   @Get('movies/:id/similar')
   @ApiOperation({
     summary: '"More like this" for a movie',
-    description: `${PUBLIC_READ_NOTE}\n\nUp to 4 Now showing movies sharing the most genres with the movie, then newest release first; never the movie itself. Empty when none shares a genre. A movie that isn't public is \`404 NOT_FOUND\`.`,
+    description: `${PUBLIC_READ_NOTE}\n\n${ID_OR_SLUG_NOTE}\n\nUp to 4 Now showing movies sharing the most genres with the movie, then newest release first; never the movie itself. Empty when none shares a genre. A movie that isn't public is \`404 NOT_FOUND\`.`,
   })
   @ApiOkResponse({
     type: SimilarMoviesResponse,
@@ -95,8 +100,9 @@ export class CatalogBrowseController {
     headers: REQUEST_ID_RESPONSE_HEADER,
   })
   @ApiErrorResponses('VALIDATION_FAILED', 'NOT_FOUND', 'SERVICE_UNAVAILABLE')
-  async listSimilarMovies(@Param() params: MovieIdParams): Promise<SimilarMoviesResponse> {
-    return this.mapper.similar(await this.movies.listSimilar(params.id));
+  async listSimilarMovies(@Param() params: IdOrSlugParams): Promise<SimilarMoviesResponse> {
+    const id = await this.slugs.require('movie', params.id);
+    return this.mapper.similar(await this.movies.listSimilar(id));
   }
 
   @Get('people')

@@ -43,7 +43,9 @@ describe('MovieListQuery', () => {
   it.each([
     ['genres', 'Drama'],
     ['genres', 'sci fi'],
-    ['people', '4,x'],
+    ['people', '4,a b'],
+    ['people', '4,a_b'],
+    ['people', '12345678901234567'],
     ['people', '0'],
     ['people', '1.5'],
     ['q', 'a'],
@@ -54,13 +56,21 @@ describe('MovieListQuery', () => {
     expect(fields).toEqual([field]);
   });
 
-  it('refuses a person that is not an id with one message', async () => {
-    for (const people of ['4,x', '0', '-3']) {
+  it('takes person slugs and ids together, slugs lowercased, Arabic letters kept', async () => {
+    const { value, fields } = await parse(MovieListQuery, {
+      people: '4,Ahmed-Helmy,أحمد-حلمي',
+    });
+    expect(fields).toEqual([]);
+    expect(value.people).toEqual([4, 'ahmed-helmy', 'أحمد-حلمي']);
+  });
+
+  it('refuses a person that is neither an id nor a slug with one message', async () => {
+    for (const people of ['4,-x', '0', '-3', 'a--b']) {
       const value = plainToInstance(MovieListQuery, { people });
       const errors = await validate(value);
       expect({ people, constraints: errors.map((error) => error.constraints) }).toEqual({
         people,
-        constraints: [{ isInt: 'each person must be a person id' }],
+        constraints: [{ isIdOrSlug: 'each person must be a person id or slug' }],
       });
     }
   });

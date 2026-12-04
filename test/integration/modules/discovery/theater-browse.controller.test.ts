@@ -356,7 +356,8 @@ describe('The public theater reads', () => {
           code: 'NOT_FOUND',
         });
       }
-      expect((await get('/theaters/0')).status).toBe(400);
+      expect((await get('/theaters/a_b')).status).toBe(400);
+      expect((await get('/theaters/0')).status).toBe(404);
     });
 
     it('never lets a shared cache keep an error: no public Cache-Control on a 404 or a 400', async () => {

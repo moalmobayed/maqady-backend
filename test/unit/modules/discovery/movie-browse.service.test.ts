@@ -182,7 +182,7 @@ describe('MovieBrowseService', () => {
     });
 
     it('lists the cast without the people filter, capped, with the total', async () => {
-      const karim = { id: 4, fullName: 'Karim Fahmy', photo: null, count: 2 };
+      const karim = { id: 4, slug: 'karim-fahmy', fullName: 'Karim Fahmy', photo: null, count: 2 };
       catalog.countPublicCast.mockResolvedValue({ items: [karim], total: 41 });
       const view = await service.listMovies(
         { status: 'coming_soon', genreSlugs: ['sci-fi'], personIds: [4, 6] },

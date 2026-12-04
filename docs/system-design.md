@@ -2,7 +2,7 @@
 title: Maqady backend — system design
 owner: Mohamed Tarek
 status: Approved — 2026-10-20
-last_verified: 2026-11-13
+last_verified: 2026-12-04
 tags: [architecture, system-design, backend]
 ---
 
@@ -209,9 +209,9 @@ Rules:
 | Table | Purpose | Key columns and constraints |
 |---|---|---|
 | `genres` | Fixed genre list, seeded by migration | `name` UNIQUE; `slug` UNIQUE (`sci-fi`), for URLs and the contract's `GenreRef` |
-| `movies` | Movies | `status` (`draft`, `coming_soon`, `now_showing`, `archived`); `age_rating` (`G`, `PG`, `12+`, `16+`, `18+`); `runtime_minutes` 1–600; `release_date DATE`; `synopsis` (≤ 600), `language`, `country`, `production_company`; a public movie has a synopsis, runtime and release date (CHECK); `featured_position` 1–5, UNIQUE where not NULL, and only on a public movie with a hero video (CHECK); `hero_video_id` and `backdrop_photo_id` with composite FKs onto the movie's own video and photo (`(id, movie_id)`); `poster_image_id`; optional `budget_label` and `filming_locations`; optional `rating NUMERIC(3,1)` 0–10 and `rating_source` (≤ 80), a source only with a rating (CHECK; #29, `docs/gh-29-movie-rating/spec.md`); `updated_by_staff_id` |
+| `movies` | Movies | `status` (`draft`, `coming_soon`, `now_showing`, `archived`); `age_rating` (`G`, `PG`, `12+`, `16+`, `18+`); `runtime_minutes` 1–600; `release_date DATE`; `synopsis` (≤ 600), `language`, `country`, `production_company`; a public movie has a synopsis, runtime and release date (CHECK); `featured_position` 1–5, UNIQUE where not NULL, and only on a public movie with a hero video (CHECK); `hero_video_id` and `backdrop_photo_id` with composite FKs onto the movie's own video and photo (`(id, movie_id)`); `poster_image_id`; optional `budget_label` and `filming_locations`; optional `rating NUMERIC(3,1)` 0–10 and `rating_source` (≤ 80), a source only with a rating (CHECK; #29, `docs/gh-29-movie-rating/spec.md`); `updated_by_staff_id` |; `slug` (unique, nullable for rows from before slugs; old slugs in `*_slug_aliases`)
 | `movie_genres` | Movie ↔ genre, at most 5 in display order | PK (`movie_id`, `genre_id`); `sort_order` 0–4, UNIQUE per movie |
-| `people` | Actors and crew | `full_name`, `birth_date`, `birth_place`, `nationality`, `bio` (at most 400 characters), `photo_image_id`, three `https` social links |
+| `people` | Actors and crew | `full_name`, `birth_date`, `birth_place`, `nationality`, `bio` (at most 400 characters), `photo_image_id`, three `https` social links |; `slug` (unique, nullable for rows from before slugs; old slugs in `*_slug_aliases`)
 | `person_roles` | Roles shown on a person, even without credits | PK (`person_id`, `role`); `role` is one of the 7 credit roles |
 | `movie_credits` | Cast and crew | UNIQUE (`movie_id`, `person_id`, `role`); `character_name` allowed only for `actor` and `voice` (CHECK); `sort_order` 0–199; goes with its movie and with its person |
 | `movie_videos` | YouTube videos | `youtube_id` CHECK `~ '^[A-Za-z0-9_-]{11}$'`, UNIQUE per movie; `kind` (`trailer`, `teaser`, `clip`, `featurette`); `title`; optional `duration_seconds`; `sort_order` |
@@ -222,7 +222,8 @@ Rules:
 
 | Table | Purpose | Key columns and constraints |
 |---|---|---|
-| `theaters` | Theaters | `name CITEXT` UNIQUE (case-insensitive); `status` (`draft`, `active`, `sales_paused`); `address`, `district`, `city`; `latitude`, `longitude NUMERIC(9,6)` with range CHECKs; optional `transit_info`, `parking_info`, `email`; optional `postal_code VARCHAR(10)` (5 digits, CHECK) and `whatsapp VARCHAR(16)` (E.164, CHECK) (#29, `docs/gh-29-theater-fields/spec.md`); `default_price_front`, `_middle`, `_back INT` plus `currency`, set all together or not at all, and required once the theater leaves `draft` (CHECK); `show_contacts_public`; `cover_image_id` (an `images` row of kind `backdrop`, UNIQUE). Hard-deleted: only a draft goes (U4b, `docs/gh-5-theaters/spec.md`) |
+| `theaters` | Theaters | `name CITEXT` UNIQUE (case-insensitive); `status` (`draft`, `active`, `sales_paused`); `address`, `district`, `city`; `latitude`, `longitude NUMERIC(9,6)` with range CHECKs; optional `transit_info`, `parking_info`, `email`; optional `postal_code VARCHAR(10)` (5 digits, CHECK) and `whatsapp VARCHAR(16)` (E.164, CHECK) (#29, `docs/gh-29-theater-fields/spec.md`); `default_price_front`, `_middle`, `_back INT` plus `currency`, set all together or not at all, and required once the theater leaves `draft` (CHECK); `show_contacts_public`; `cover_image_id` (an `images` row of kind `backdrop`, UNIQUE). Hard-deleted: only a draft goes (U4b, `docs/gh-5-theaters/spec.md`) |; `slug` (unique, nullable for rows from before slugs; old slugs in `*_slug_aliases`)
+| `movie_slug_aliases`, `person_slug_aliases`, `theater_slug_aliases` | Old slugs after a rename | the owner FK (`ON DELETE CASCADE`), `slug` UNIQUE, `created_at`; an old link finds its row (§11) |
 | `theater_phones` | Labelled phone numbers | `label`, `number` (E.164, CHECK), `sort_order` (0 is the main phone); at most 10 per theater, replaced as a whole |
 | `theater_facilities` | Facilities | PK (`theater_id`, `facility`); `facility` is one of `wheelchair_access`, `free_parking`, `valet_parking`, `street_parking`, `cafe_bar`, `food_court`, `kids_room`, `prayer_room` (#29: the CHECK replaced by migration `0290_21`) |
 | `theater_photos` | Gallery | `image_id` (UNIQUE, kind `gallery`), optional `caption` (the photo's alt text), `sort_order` kept contiguous from 0; at most 20 per theater |
@@ -1272,7 +1273,7 @@ of `contracts/drafts/home-page.openapi.yaml`. Every discovery read sends
 `Cache-Control: public, max-age=60` (an error `no-store`) and shows only Coming soon and Now showing movies and
 `active` theaters; anything else is `NOT_FOUND`. `/genres`, `/movies`, `/people` and `/theaters`
 are cursor-paginated (`/genres` and `/theaters` page in memory over the short sets the read
-services return); `/movies` takes genre slugs, person ids and `q`, and adds `tabCounts` and (#29,
+services return); `/movies` takes genre slugs, person slugs or ids and `q`, and adds `tabCounts` and (#29,
 `docs/gh-29-movie-facets/spec.md`) `facets`: every genre's count, the cast (actors and voices,
 top 30 with `peopleTotal`) and the show-date options with their cinema dates and counts, over
 every matching movie of the tab, each facet ignoring its own filter;
@@ -1291,6 +1292,18 @@ showing movies, grouped by the stored `cinemaDate`, leave out ended ones and mar
 still to start then; `/movies/{id}` adds the side panel (`showtimeSummary`: next show today,
 cinemas, lowest "from" price) and `/theaters/{id}` its active `halls`. `npm run seed` fills a
 development database through the admin API, a week of showtimes included.
+
+Slugs (migration `0300_01`, `src/common/slugs/`): movies, people and theaters carry a `slug`
+(`the-blue-elephant`, Arabic letters kept, never digits only, unique per kind with `-2`, `-3`…),
+set from the title or name on create and on rename. A rename keeps the old slug in
+`movie_slug_aliases` / `person_slug_aliases` / `theater_slug_aliases`, so an old link still
+finds the row; an old slug stays reserved and is taken back if the row is renamed back. Slug
+picking is serialised per kind by an advisory transaction lock. The public `{id}` of
+`/movies/{id}`, its `/similar` and `/showtimes`, `/theaters/{id}` and its `/showtimes` is the
+current slug, an old slug or the numeric id; the response's `slug` is the current one and the
+website redirects to it. `/movies?people=` takes person slugs or ids (an unknown slug is
+`VALIDATION_FAILED`). Every movie, person and theater response, public and admin, carries
+`slug`; a row written before slugs answers its id as text.
 
 An integration test sends a box-office token to every Admin route and expects `FORBIDDEN`.
 Exact request and response shapes are defined in each unit's spec and published in the

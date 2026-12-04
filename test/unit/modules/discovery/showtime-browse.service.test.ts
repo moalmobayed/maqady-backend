@@ -53,7 +53,15 @@ function theater(id: number, name: string): TheaterDetails {
 }
 
 function movieRef(id: number, status: MovieRef['status']): MovieRef {
-  return { id, title: `Movie ${id}`, status, runtimeMinutes: 100, ageRating: 'PG', poster: null };
+  return {
+    id,
+    slug: `movie-${id}`,
+    title: `Movie ${id}`,
+    status,
+    runtimeMinutes: 100,
+    ageRating: 'PG',
+    poster: null,
+  };
 }
 
 function card(id: number, status: MovieSummary['status'] = 'now_showing'): MovieSummary {

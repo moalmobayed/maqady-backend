@@ -149,6 +149,7 @@ describe('TheaterReadService (integration)', () => {
 
     expect(lockedSummary).toEqual({
       id,
+      slug: expect.any(String),
       name: expect.any(String),
       status: 'draft',
       defaultPrices: expect.objectContaining({ front: DEFAULT_PRICES.front }),

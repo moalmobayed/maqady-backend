@@ -64,6 +64,9 @@ export async function up(knex: Knex): Promise<void> {
 
     // Public page by slug (GET /movies/{slug}, /theaters/{slug}) and the free-slug search.
     await knex.raw(`CREATE UNIQUE INDEX uq_${table}_slug ON ${table} (slug text_pattern_ops)`);
+    await knex.raw(
+      `COMMENT ON INDEX uq_${table}_slug IS 'Public page by slug: WHERE slug = ? (and WHERE slug IN (...) for the people filter); the free-slug search: slug = ? OR slug LIKE ''base-%''.'`,
+    );
 
     await knex.raw(`
       CREATE TABLE ${alias} (
@@ -74,13 +77,21 @@ export async function up(knex: Knex): Promise<void> {
         CONSTRAINT fk_${alias}_${owner} FOREIGN KEY (${owner}) REFERENCES ${table} (id) ON DELETE CASCADE
       )
     `);
+    // Like every table: the API reaches it as the table owner; other roles see nothing.
+    await knex.raw(`ALTER TABLE ${alias} ENABLE ROW LEVEL SECURITY`);
     await knex.raw(
       `COMMENT ON TABLE ${alias} IS 'Old slugs of ${table}, kept on a rename so old links still find the row.'`,
     );
     // An old link (GET /movies/{old slug}) and the free-slug search.
     await knex.raw(`CREATE UNIQUE INDEX uq_${alias}_slug ON ${alias} (slug text_pattern_ops)`);
+    await knex.raw(
+      `COMMENT ON INDEX uq_${alias}_slug IS 'An old link: WHERE slug = ? (or IN (...)); the free-slug search: slug = ? OR slug LIKE ''base-%''.'`,
+    );
     // Covers the FK: a rename taking back its own old slug, and the cascade on delete.
     await knex.raw(`CREATE INDEX idx_${alias}_${owner} ON ${alias} (${owner})`);
+    await knex.raw(
+      `COMMENT ON INDEX idx_${alias}_${owner} IS 'Covers fk_${alias}_${owner}: WHERE ${owner} = ? AND slug = ? (a rename taking back its old slug) and the delete cascade.'`,
+    );
   }
 }
 

@@ -224,6 +224,7 @@ describe('The Movies page facets', () => {
       expect(body.facets.peopleTotal).toBe(3);
       expect(body.facets.people[1]).toEqual({
         id: person.hala,
+        slug: 'hala-ezzat',
         fullName: 'Hala Ezzat',
         photo: null,
         count: 2,

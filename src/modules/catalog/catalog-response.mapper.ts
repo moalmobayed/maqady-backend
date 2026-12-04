@@ -31,6 +31,7 @@ export class CatalogResponseMapper {
   adminMovie(movie: AdminMovie): AdminMovieResponse {
     return Object.assign(new AdminMovieResponse(), {
       id: movie.id,
+      slug: movie.slug,
       title: movie.title,
       status: movie.status,
       synopsis: movie.synopsis,
@@ -70,6 +71,7 @@ export class CatalogResponseMapper {
         position: credit.position,
         person: {
           id: credit.person.id,
+          slug: credit.person.slug,
           fullName: credit.person.fullName,
           photo: this.image(credit.person.photo, credit.person.fullName),
         },
@@ -84,6 +86,7 @@ export class CatalogResponseMapper {
   adminMovieListItem(item: AdminMovieListItem): AdminMovieListItemResponse {
     return {
       id: item.id,
+      slug: item.slug,
       title: item.title,
       status: item.status,
       ageRating: item.ageRating,
@@ -116,6 +119,7 @@ export class CatalogResponseMapper {
   adminPerson(person: AdminPerson): AdminPersonResponse {
     return Object.assign(new AdminPersonResponse(), {
       id: person.id,
+      slug: person.slug,
       fullName: person.fullName,
       birthDate: person.birthDate,
       birthPlace: person.birthPlace,
@@ -147,6 +151,7 @@ export class CatalogResponseMapper {
   adminPersonListItem(item: AdminPersonListItem): AdminPersonListItemResponse {
     return {
       id: item.id,
+      slug: item.slug,
       fullName: item.fullName,
       photo: this.image(item.photo, item.fullName),
       roles: [...item.roles],

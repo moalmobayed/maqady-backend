@@ -39,23 +39,31 @@ describe('The home page ticker (showtimes)', () => {
     expect(body.cinemaDate).toBe('2026-10-16');
     expect(body.ticker).toEqual([
       {
-        movie: { id: world.movies.nile, title: 'Nile Hours' },
+        movie: { id: world.movies.nile, slug: 'nile-hours', title: 'Nile Hours' },
         nextShowtime: {
           id: world.showtimes.dNile,
           startsAt: '2026-10-16T19:30:00+03:00',
           cinemaDate: '2026-10-16',
-          theater: { id: world.theaters.downtown, name: 'maqady Downtown' },
+          theater: {
+            id: world.theaters.downtown,
+            slug: 'maqady-downtown',
+            name: 'maqady Downtown',
+          },
         },
       },
       {
         // Its 17:00 show has started and the draft (19:00) and paused (18:30) theaters' don't
         // count, so its next bookable showtime is Zamalek at 20:00.
-        movie: { id: world.movies.lighthouse, title: 'The Last Lighthouse' },
+        movie: {
+          id: world.movies.lighthouse,
+          slug: 'the-last-lighthouse',
+          title: 'The Last Lighthouse',
+        },
         nextShowtime: {
           id: world.showtimes.zEvening,
           startsAt: '2026-10-16T20:00:00+03:00',
           cinemaDate: '2026-10-16',
-          theater: { id: world.theaters.zamalek, name: 'Maqady Zamalek' },
+          theater: { id: world.theaters.zamalek, slug: 'maqady-zamalek', name: 'Maqady Zamalek' },
         },
       },
     ]);
@@ -83,12 +91,16 @@ describe('The home page ticker (showtimes)', () => {
     expect(body.cinemaDate).toBe('2026-10-16');
     expect(body.ticker).toEqual([
       {
-        movie: { id: world.movies.lighthouse, title: 'The Last Lighthouse' },
+        movie: {
+          id: world.movies.lighthouse,
+          slug: 'the-last-lighthouse',
+          title: 'The Last Lighthouse',
+        },
         nextShowtime: {
           id: world.showtimes.zAfterMidnight,
           startsAt: '2026-10-17T00:30:00+03:00',
           cinemaDate: '2026-10-16',
-          theater: { id: world.theaters.zamalek, name: 'Maqady Zamalek' },
+          theater: { id: world.theaters.zamalek, slug: 'maqady-zamalek', name: 'Maqady Zamalek' },
         },
       },
     ]);

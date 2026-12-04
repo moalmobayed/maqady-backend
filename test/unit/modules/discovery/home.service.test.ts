@@ -10,6 +10,7 @@ import { TestClock } from '../../../support/clock';
 function summary(id: number, status: MovieSummary['status']): MovieSummary {
   return {
     id,
+    slug: `movie-${id}`,
     title: `Movie ${id}`,
     status,
     synopsis: 'A synopsis.',

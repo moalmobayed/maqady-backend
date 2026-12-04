@@ -218,6 +218,7 @@ describe('The public catalog reads', () => {
           'rating',
           'releaseDate',
           'runtimeMinutes',
+          'slug',
           'status',
           'title',
         ].sort(),
@@ -325,14 +326,15 @@ describe('The public catalog reads', () => {
           code: 'NOT_FOUND',
         });
       }
-      expect((await get('/movies/abc')).status).toBe(400);
+      expect((await get('/movies/a_b')).status).toBe(400);
+      expect((await get('/movies/no-such-movie')).status).toBe(404);
     });
 
     it('never lets a shared cache keep an error: no public Cache-Control on a 404 or a 400', async () => {
       for (const path of [
         `/movies/${movie.draft}`,
         `/movies/${movie.archived}/similar`,
-        '/movies/abc',
+        '/movies/a_b',
         '/movies?status=archived',
         '/genres?status=draft',
         '/people?roleGroup=extras',

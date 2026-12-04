@@ -1,4 +1,4 @@
-import { ApiProperty, ApiSchema } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
 import {
   FEATURED_POSITION_MAX,
   FEATURED_POSITION_MIN,
@@ -16,14 +16,14 @@ export class FeaturedMovieDetailsResponse {
   @ApiProperty({ type: 'integer', example: 1, description: 'Movie id.' })
   id!: number;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     type: String,
     nullable: false,
     example: 'the-blue-elephant-3',
     description:
-      "The movie's slug, the address of its page (`/movies/{slug}`). It follows the name; an old slug still finds the movie, so link with this one.",
+      "The movie's slug, the address of its page (`/movies/{slug}`). It follows the name; an old slug still finds the movie, so link with this one. Optional in the home-page contract (added after it, so additive); always sent by this API.",
   })
-  slug!: string;
+  slug?: string;
 
   @ApiProperty({ type: String, example: 'The Last Lighthouse', description: 'Title.' })
   title!: string;

@@ -93,6 +93,7 @@ export class TheaterResponseMapper {
     const { theater } = view;
     return Object.assign(new TheaterResponse(), {
       id: theater.id,
+      slug: theater.slug,
       name: theater.name,
       status: theater.status,
       address: theater.address,
@@ -128,6 +129,7 @@ export class TheaterResponseMapper {
   toListItemResponse(entry: TheaterListEntry): TheaterListItemResponse {
     return Object.assign(new TheaterListItemResponse(), {
       id: entry.id,
+      slug: entry.slug,
       name: entry.name,
       status: entry.status,
       address: entry.address,

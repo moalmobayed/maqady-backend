@@ -5,11 +5,11 @@ import {
   ApiErrorResponses,
   REQUEST_ID_RESPONSE_HEADER,
 } from '../../common/swagger/error-responses';
-import { MovieIdParams } from '../catalog/dto/movie-id.params';
-import { TheaterIdParams } from '../theaters/dto/theater-id.params';
+import { SlugService } from '../../common/slugs/slug.service';
+import { IdOrSlugParams } from './dto/id-or-slug.params';
 import { DiscoveryCacheInterceptor } from './discovery-cache.interceptor';
 import { DiscoveryResponseMapper } from './discovery-response.mapper';
-import { PUBLIC_READ_NOTE } from './discovery.constants';
+import { PUBLIC_READ_NOTE, ID_OR_SLUG_NOTE } from './discovery.constants';
 import { TheaterShowtimesQuery } from './dto/discovery.queries';
 import { MovieShowtimesResponse } from './dto/movie-showtimes.response';
 import { TheaterShowtimesResponse } from './dto/theater-showtimes.response';
@@ -28,12 +28,13 @@ export class ShowtimeBrowseController {
   constructor(
     private readonly showtimes: ShowtimeBrowseService,
     private readonly mapper: DiscoveryResponseMapper,
+    private readonly slugs: SlugService,
   ) {}
 
   @Get('movies/:id/showtimes')
   @ApiOperation({
     summary: "A movie's showtimes over 7 cinema days",
-    description: `${PUBLIC_READ_NOTE}\n\n${SHOWTIME_LIST_NOTE}\n\nAlways 7 \`days\`, today's cinema date first, each with its theaters alphabetical and their showtimes by start time; \`theaters\` is the theater picker with each theater's count over the 7 days. A Coming soon movie has no showtimes (7 empty days). A draft, an archived or an unknown movie is \`404 NOT_FOUND\`.`,
+    description: `${PUBLIC_READ_NOTE}\n\n${ID_OR_SLUG_NOTE}\n\n${SHOWTIME_LIST_NOTE}\n\nAlways 7 \`days\`, today's cinema date first, each with its theaters alphabetical and their showtimes by start time; \`theaters\` is the theater picker with each theater's count over the 7 days. A Coming soon movie has no showtimes (7 empty days). A draft, an archived or an unknown movie is \`404 NOT_FOUND\`.`,
   })
   @ApiOkResponse({
     type: MovieShowtimesResponse,
@@ -41,14 +42,15 @@ export class ShowtimeBrowseController {
     headers: REQUEST_ID_RESPONSE_HEADER,
   })
   @ApiErrorResponses('VALIDATION_FAILED', 'NOT_FOUND', 'SERVICE_UNAVAILABLE')
-  async listMovieShowtimes(@Param() params: MovieIdParams): Promise<MovieShowtimesResponse> {
-    return this.mapper.movieShowtimes(await this.showtimes.movieShowtimes(params.id));
+  async listMovieShowtimes(@Param() params: IdOrSlugParams): Promise<MovieShowtimesResponse> {
+    const id = await this.slugs.require('movie', params.id);
+    return this.mapper.movieShowtimes(await this.showtimes.movieShowtimes(id));
   }
 
   @Get('theaters/:id/showtimes')
   @ApiOperation({
     summary: "A theater's showtimes over 7 cinema days, or one",
-    description: `${PUBLIC_READ_NOTE}\n\n${SHOWTIME_LIST_NOTE}\n\nThe 7 cinema days from today's, or only \`date\`; each day lists its movies (as cards) by their first showtime, each with its time chips. A \`date\` outside those 7 days answers that day with no movies; a malformed one is \`400 VALIDATION_FAILED\`. A draft, a paused or an unknown theater is \`404 NOT_FOUND\`.`,
+    description: `${PUBLIC_READ_NOTE}\n\n${ID_OR_SLUG_NOTE}\n\n${SHOWTIME_LIST_NOTE}\n\nThe 7 cinema days from today's, or only \`date\`; each day lists its movies (as cards) by their first showtime, each with its time chips. A \`date\` outside those 7 days answers that day with no movies; a malformed one is \`400 VALIDATION_FAILED\`. A draft, a paused or an unknown theater is \`404 NOT_FOUND\`.`,
   })
   @ApiOkResponse({
     type: TheaterShowtimesResponse,
@@ -57,11 +59,10 @@ export class ShowtimeBrowseController {
   })
   @ApiErrorResponses('VALIDATION_FAILED', 'NOT_FOUND', 'SERVICE_UNAVAILABLE')
   async listTheaterShowtimes(
-    @Param() params: TheaterIdParams,
+    @Param() params: IdOrSlugParams,
     @Query() query: TheaterShowtimesQuery,
   ): Promise<TheaterShowtimesResponse> {
-    return this.mapper.theaterShowtimes(
-      await this.showtimes.theaterShowtimes(params.id, query.date),
-    );
+    const id = await this.slugs.require('theater', params.id);
+    return this.mapper.theaterShowtimes(await this.showtimes.theaterShowtimes(id, query.date));
   }
 }

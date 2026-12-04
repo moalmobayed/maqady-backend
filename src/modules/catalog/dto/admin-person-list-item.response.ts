@@ -23,6 +23,15 @@ export class AdminPersonListItemResponse {
   @ApiProperty({ type: 'integer', nullable: false, example: 4, description: 'Person id.' })
   id!: number;
 
+  @ApiProperty({
+    type: String,
+    nullable: false,
+    example: 'karim-abdel-aziz',
+    description:
+      "The person's slug, for the Movies page cast filter (`/movies?people={slug}`): lowercase words joined by hyphens, following the name; an old one still filters after a rename.",
+  })
+  slug!: string;
+
   @ApiProperty({ type: String, nullable: false, example: 'Karim Fahmy', description: 'Full name.' })
   fullName!: string;
 

@@ -618,6 +618,7 @@ describe('Admin theaters (integration)', () => {
       expect(page1.body.total).toBe(25);
       expect(page1.body.items[0]).toEqual({
         id: 1,
+        slug: 'theater-00',
         name: 'Theater 00',
         status: 'active',
         address: '26 July Street',
