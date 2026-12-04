@@ -15,6 +15,7 @@ import { WriteInterceptor } from './common/idempotency/write.interceptor';
 import { LoggingModule } from './common/logging/logging.module';
 import { RateLimitGuard } from './common/rate-limit/rate-limit.guard';
 import { RateLimitModule } from './common/rate-limit/rate-limit.module';
+import { SlugsModule } from './common/slugs/slugs.module';
 import { TimeModule } from './common/time/time.module';
 import { ActivityModule } from './modules/activity/activity.module';
 import { AdminCustomersModule } from './modules/admin-customers/admin-customers.module';
@@ -71,6 +72,7 @@ export class AppModule {
         TimeModule,
         CryptoModule,
         AuditModule,
+        SlugsModule,
         AuthModule,
         RateLimitModule,
         IdempotencyModule,

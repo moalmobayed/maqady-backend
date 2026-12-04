@@ -1,3 +1,4 @@
+import { SlugService } from '../../common/slugs/slug.service';
 import { Injectable } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
 import type { StaffPrincipal } from '../../common/auth/types';
@@ -44,6 +45,7 @@ import type {
 @Injectable()
 export class TheatersService {
   constructor(
+    private readonly slugs: SlugService,
     private readonly theaters: TheatersRepository,
     private readonly hoursRepository: TheaterHoursRepository,
     private readonly photos: TheaterPhotosRepository,
@@ -120,6 +122,7 @@ export class TheatersService {
       const now = this.clock.now();
       const row = await this.theaters.insert({
         name: input.name,
+        slug: await this.slugs.forNew('theater', input.name),
         status: 'draft',
         address: input.address,
         district: input.district,
@@ -176,8 +179,13 @@ export class TheatersService {
           }
         }
       }
+      const slug =
+        update.name === undefined
+          ? null
+          : await this.slugs.forRename('theater', id, row.slug, update.name);
       await this.theaters.update(id, {
         ...update,
+        ...(slug === null ? {} : { slug }),
         ...(statusChanges ? { status: to } : {}),
         updated_at: this.clock.now(),
       });

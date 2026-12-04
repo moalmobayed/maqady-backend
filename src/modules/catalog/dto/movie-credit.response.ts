@@ -8,6 +8,14 @@ export class CreditedPersonResponse {
   @ApiProperty({ type: 'integer', nullable: false, example: 4, description: 'Person id.' })
   id!: number;
 
+  @ApiProperty({
+    type: String,
+    nullable: false,
+    example: 'karim-abdel-aziz',
+    description: "The person's slug: lowercase words joined by hyphens, following the name.",
+  })
+  slug!: string;
+
   @ApiProperty({ type: String, nullable: false, example: 'Karim Fahmy', description: 'Full name.' })
   fullName!: string;
 

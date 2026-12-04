@@ -25,6 +25,7 @@ import type {
 const MOVIE_COLUMNS = [
   'id',
   'title',
+  'slug',
   'status',
   'synopsis',
   'runtime_minutes',
@@ -275,6 +276,7 @@ export class MoviesRepository {
     return this.publicFiltered(query, filter)
       .select<CastCountRow[]>(
         'p.id',
+        'p.slug',
         'p.full_name',
         'p.photo_image_id',
         knex.raw('count(DISTINCT m.id)::int AS count'),

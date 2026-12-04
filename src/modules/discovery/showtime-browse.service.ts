@@ -249,7 +249,13 @@ function formatsOf(showtimes: readonly ShowtimeView[]): HallFormat[] {
 }
 
 function theaterRef(theater: TheaterDetails): ShowtimeTheaterRef {
-  return { id: theater.id, name: theater.name, district: theater.district, city: theater.city };
+  return {
+    id: theater.id,
+    slug: theater.slug,
+    name: theater.name,
+    district: theater.district,
+    city: theater.city,
+  };
 }
 
 /** The lowest of several prices (all EGP in v1); null for none. */

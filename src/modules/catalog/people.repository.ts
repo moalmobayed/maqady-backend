@@ -19,6 +19,7 @@ import type {
 const PERSON_COLUMNS = [
   'id',
   'full_name',
+  'slug',
   'birth_date',
   'birth_place',
   'nationality',

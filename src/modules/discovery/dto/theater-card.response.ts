@@ -18,6 +18,15 @@ export class TheaterCardResponse {
   @ApiProperty({ type: 'integer', example: 1, description: 'Theater id.' })
   id!: number;
 
+  @ApiProperty({
+    type: String,
+    nullable: false,
+    example: 'cairo-festival-city',
+    description:
+      "The theater's slug, the address of its page (`/theaters/{slug}`). It follows the name; an old slug still finds the theater, so link with this one.",
+  })
+  slug!: string;
+
   @ApiProperty({ type: String, example: 'Maqady Zamalek', description: 'Name.' })
   name!: string;
 

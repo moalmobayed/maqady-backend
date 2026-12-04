@@ -31,7 +31,12 @@ export class CreditsRepository {
     if (movieIds.length === 0) return [];
     return this.credits()
       .join('people as p', 'p.id', 'c.person_id')
-      .select<MovieCreditWithPersonRow[]>(...CREDIT_COLUMNS, 'p.full_name', 'p.photo_image_id')
+      .select<MovieCreditWithPersonRow[]>(
+        ...CREDIT_COLUMNS,
+        'p.full_name',
+        'p.slug',
+        'p.photo_image_id',
+      )
       .whereIn('c.movie_id', [...movieIds])
       .orderBy([
         { column: 'c.movie_id', order: 'asc' },

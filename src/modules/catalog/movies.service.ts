@@ -1,3 +1,4 @@
+import { SlugService } from '../../common/slugs/slug.service';
 import { Injectable } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
 import type { StaffPrincipal } from '../../common/auth/types';
@@ -48,6 +49,7 @@ import { inSequence } from './sequential';
 @Injectable()
 export class MoviesService {
   constructor(
+    private readonly slugs: SlugService,
     private readonly movies: MoviesRepository,
     private readonly genres: GenresRepository,
     private readonly movieMedia: MovieMediaRepository,
@@ -107,6 +109,7 @@ export class MoviesService {
       const now = this.clock.now();
       const row = await this.movies.insert({
         title: input.title,
+        slug: await this.slugs.forNew('movie', input.title),
         status: 'draft',
         synopsis: input.synopsis ?? null,
         runtime_minutes: input.runtimeMinutes ?? null,
@@ -205,8 +208,13 @@ export class MoviesService {
       if (diff.changedFields.length === 0 && !genresChanged && !statusChanged && !featuredChanged) {
         return this.get(id);
       }
+      const slug =
+        diff.columns.title === undefined
+          ? null
+          : await this.slugs.forRename('movie', id, row.slug, diff.columns.title);
       await this.movies.update(id, {
         ...diff.columns,
+        ...(slug === null ? {} : { slug }),
         ...(statusChanged ? { status } : {}),
         ...(featuredChanged ? { featured_position: featuredPosition } : {}),
         updated_at: this.clock.now(),

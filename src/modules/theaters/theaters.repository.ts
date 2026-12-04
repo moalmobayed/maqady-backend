@@ -18,6 +18,7 @@ import type {
 const THEATER_COLUMNS = [
   'id',
   'name',
+  'slug',
   'status',
   'address',
   'district',

@@ -1,3 +1,4 @@
+import { SlugService } from '../../common/slugs/slug.service';
 import { Injectable } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
 import type { StaffPrincipal } from '../../common/auth/types';
@@ -33,6 +34,7 @@ import { inSequence } from './sequential';
 @Injectable()
 export class PeopleService {
   constructor(
+    private readonly slugs: SlugService,
     private readonly people: PeopleRepository,
     private readonly movies: MoviesRepository,
     private readonly credits: CreditsRepository,
@@ -76,6 +78,7 @@ export class PeopleService {
       const now = this.clock.now();
       const row = await this.people.insert({
         full_name: input.fullName,
+        slug: await this.slugs.forNew('person', input.fullName),
         birth_date: input.birthDate ?? null,
         birth_place: input.birthPlace ?? null,
         nationality: input.nationality ?? null,
@@ -108,7 +111,15 @@ export class PeopleService {
       const rolesChanged = changes.roles !== undefined && !sameSet(changes.roles, currentRoles);
       if (diff.changedFields.length === 0 && !rolesChanged) return this.get(id);
 
-      await this.people.update(id, { ...diff.columns, updated_at: this.clock.now() });
+      const slug =
+        diff.columns.full_name === undefined
+          ? null
+          : await this.slugs.forRename('person', id, row.slug, diff.columns.full_name);
+      await this.people.update(id, {
+        ...diff.columns,
+        ...(slug === null ? {} : { slug }),
+        updated_at: this.clock.now(),
+      });
       if (rolesChanged) await this.people.replaceRoles(id, inRoleOrder(changes.roles ?? []));
       await this.audit.record({
         actor: { kind: 'staff', id: actor.id },

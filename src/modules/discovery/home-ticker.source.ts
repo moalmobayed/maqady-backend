@@ -32,7 +32,7 @@ export class ShowtimesTickerSource extends HomeTickerSource {
 
   async tickerFor(now: Date, cinemaDate: CalendarDate): Promise<readonly HomeTickerEntry[]> {
     const theaters = new Map(
-      (await this.theaters.listActive()).map((theater) => [theater.id, theater.name]),
+      (await this.theaters.listActive()).map((theater) => [theater.id, theater]),
     );
     if (theaters.size === 0) return [];
     const next = await this.showtimes.nextScheduledPerMovie({
@@ -49,12 +49,20 @@ export class ShowtimesTickerSource extends HomeTickerSource {
           first.startsAt.getTime() - second.startsAt.getTime() || first.id - second.id,
       )
       .map((showtime) => ({
-        movie: { id: showtime.movieId, title: movies.get(showtime.movieId)!.title },
+        movie: {
+          id: showtime.movieId,
+          slug: movies.get(showtime.movieId)!.slug,
+          title: movies.get(showtime.movieId)!.title,
+        },
         nextShowtime: {
           id: showtime.id,
           startsAt: showtime.startsAt,
           cinemaDate: showtime.cinemaDate,
-          theater: { id: showtime.theaterId, name: theaters.get(showtime.theaterId)! },
+          theater: {
+            id: showtime.theaterId,
+            slug: theaters.get(showtime.theaterId)!.slug,
+            name: theaters.get(showtime.theaterId)!.name,
+          },
         },
       }));
   }

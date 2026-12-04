@@ -30,6 +30,14 @@ export class PersonFacetResponse {
 
   @ApiProperty({
     type: String,
+    nullable: false,
+    example: 'karim-abdel-aziz',
+    description: "The person's slug: lowercase words joined by hyphens, following the name.",
+  })
+  slug!: string;
+
+  @ApiProperty({
+    type: String,
     example: 'Karim Fahmy',
     description: 'Full name, as the chip shows it.',
   })

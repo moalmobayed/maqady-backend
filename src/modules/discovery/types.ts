@@ -33,12 +33,12 @@ export type ShowDate = (typeof SHOW_DATES)[number];
  * bookable showtime of the cinema day.
  */
 export interface HomeTickerEntry {
-  readonly movie: { readonly id: number; readonly title: string };
+  readonly movie: { readonly id: number; readonly slug: string; readonly title: string };
   readonly nextShowtime: {
     readonly id: number;
     readonly startsAt: Date;
     readonly cinemaDate: CalendarDate;
-    readonly theater: { readonly id: number; readonly name: string };
+    readonly theater: { readonly id: number; readonly slug: string; readonly name: string };
   };
 }
 
@@ -120,6 +120,8 @@ export interface TheaterListFilter {
  */
 export interface TheaterCardView {
   readonly id: number;
+  /** Address of the public page; the id as text for a row from before slugs. */
+  readonly slug: string;
   readonly name: string;
   readonly district: string;
   readonly city: string;
@@ -212,6 +214,8 @@ export interface PublicShowtimeView extends ShowtimeView {
 /** A theater as a showtime list names it. */
 export interface ShowtimeTheaterRef {
   readonly id: number;
+  /** Address of the public page; the id as text for a row from before slugs. */
+  readonly slug: string;
   readonly name: string;
   readonly district: string;
   readonly city: string;

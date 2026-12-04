@@ -3,12 +3,30 @@ import { ApiProperty, ApiSchema } from '@nestjs/swagger';
 /** The movie of a ticker entry. */
 export class TickerMovieRef {
   id!: number;
+
+  @ApiProperty({
+    type: String,
+    nullable: false,
+    example: 'the-blue-elephant-3',
+    description:
+      "The movie's slug, the address of its page (`/movies/{slug}`). It follows the name; an old slug still finds the movie, so link with this one.",
+  })
+  slug!: string;
   title!: string;
 }
 
 /** The theater of a ticker showtime. */
 export class TickerTheaterRef {
   id!: number;
+
+  @ApiProperty({
+    type: String,
+    nullable: false,
+    example: 'cairo-festival-city',
+    description:
+      "The theater's slug, the address of its page (`/theaters/{slug}`). It follows the name; an old slug still finds the theater, so link with this one.",
+  })
+  slug!: string;
   name!: string;
 }
 

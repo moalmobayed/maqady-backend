@@ -104,6 +104,7 @@ export class TheaterBrowseService {
     const hallCounts = knownHallCounts ?? (await this.halls.countsOf(ids));
     return theaters.map((theater) => ({
       id: theater.id,
+      slug: theater.slug,
       name: theater.name,
       district: theater.district,
       city: theater.city,

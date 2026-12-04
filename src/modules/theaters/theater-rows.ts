@@ -1,3 +1,4 @@
+import { slugOf } from '../../common/slugs/slug-of';
 import { money } from '../../common/money/money';
 import type { StoredImage } from '../media/types';
 import { FACILITIES } from './enums';
@@ -38,7 +39,13 @@ export function zonePricesOf(row: TheaterRow): ZonePrices | null {
 }
 
 export function toTheaterSummary(row: TheaterRow): TheaterSummary {
-  return { id: row.id, name: row.name, status: row.status, defaultPrices: zonePricesOf(row) };
+  return {
+    id: row.id,
+    slug: slugOf(row),
+    name: row.name,
+    status: row.status,
+    defaultPrices: zonePricesOf(row),
+  };
 }
 
 /** What `toTheaterDetails()` needs besides the theater row, for many theaters at once. */

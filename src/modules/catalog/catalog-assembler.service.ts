@@ -1,3 +1,4 @@
+import { slugOf } from '../../common/slugs/slug-of';
 import { Injectable } from '@nestjs/common';
 import { AppError } from '../../common/errors/app-error';
 import { MediaService } from '../media/media.service';
@@ -275,6 +276,7 @@ export class CatalogAssembler {
     const summariesById = new Map(summaries.map((summary) => [summary.person_id, summary]));
     return rows.map((row) => ({
       id: row.id,
+      slug: slugOf(row),
       fullName: row.full_name,
       photo: imageOf(images, row.photo_image_id),
       roles: inRoleOrder([
@@ -345,6 +347,7 @@ function toSummary(
   }
   return {
     id: row.id,
+    slug: slugOf(row),
     title: row.title,
     status: row.status as PublicMovieStatus,
     synopsis: row.synopsis,
@@ -390,6 +393,7 @@ function toCredits(
     position: row.sort_order,
     person: {
       id: row.person_id,
+      slug: row.slug ?? String(row.person_id),
       fullName: row.full_name,
       photo: imageOf(images, row.photo_image_id),
     },

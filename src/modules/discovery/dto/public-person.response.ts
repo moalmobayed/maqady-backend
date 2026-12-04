@@ -13,6 +13,14 @@ export class PublicPersonResponse {
   })
   id!: number;
 
+  @ApiProperty({
+    type: String,
+    nullable: false,
+    example: 'karim-abdel-aziz',
+    description: "The person's slug: lowercase words joined by hyphens, following the name.",
+  })
+  slug!: string;
+
   @ApiProperty({ type: String, example: 'Karim Fahmy', description: 'Full name.' })
   fullName!: string;
 

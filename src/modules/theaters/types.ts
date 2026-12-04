@@ -19,6 +19,8 @@ export type HoursSource = (typeof HOURS_SOURCES)[number];
 export interface TheaterRow {
   readonly id: number;
   readonly name: string;
+  /** Address of the public page (`/theaters/{slug}`); follows the name. Null only on rows written by a release before slugs. */
+  readonly slug: string | null;
   readonly status: TheaterStatus;
   readonly address: string;
   readonly district: string;
@@ -45,6 +47,7 @@ export interface TheaterRow {
 /** The columns of a new theater: a draft without prices or cover. */
 export interface NewTheaterRow {
   readonly name: string;
+  readonly slug: string;
   readonly status: 'draft';
   readonly address: string;
   readonly district: string;
@@ -64,6 +67,7 @@ export interface NewTheaterRow {
 /** The columns a theater write may change; `updated_at` always. */
 export interface TheaterRowUpdate {
   readonly name?: string;
+  readonly slug?: string;
   readonly status?: TheaterStatus;
   readonly address?: string;
   readonly district?: string;
@@ -261,6 +265,8 @@ export interface TheaterPhoto {
 /** What U5 and U7 need while they hold the theater row: identity, status and prices. */
 export interface TheaterSummary {
   readonly id: number;
+  /** Address of the public page; the id as text for a row from before slugs. */
+  readonly slug: string;
   readonly name: string;
   readonly status: TheaterStatus;
   readonly defaultPrices: ZonePrices | null;

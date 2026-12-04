@@ -114,6 +114,7 @@ export class DiscoveryResponseMapper {
       position: slide.position,
       movie: Object.assign(new FeaturedMovieDetailsResponse(), {
         id: movie.id,
+        slug: movie.slug,
         title: movie.title,
         synopsis: movie.synopsis,
         genres: movie.genres.map(toGenreRefResponse),
@@ -130,12 +131,16 @@ export class DiscoveryResponseMapper {
   tickerItem(entry: HomeTickerEntry): TickerItemResponse {
     const { movie, nextShowtime } = entry;
     return Object.assign(new TickerItemResponse(), {
-      movie: { id: movie.id, title: movie.title },
+      movie: { id: movie.id, slug: movie.slug, title: movie.title },
       nextShowtime: {
         id: nextShowtime.id,
         startsAt: formatCairoIso(nextShowtime.startsAt),
         cinemaDate: nextShowtime.cinemaDate,
-        theater: { id: nextShowtime.theater.id, name: nextShowtime.theater.name },
+        theater: {
+          id: nextShowtime.theater.id,
+          slug: nextShowtime.theater.slug,
+          name: nextShowtime.theater.name,
+        },
       },
     });
   }
@@ -158,6 +163,7 @@ export class DiscoveryResponseMapper {
   movieCard(movie: MovieSummary): MovieCardResponse {
     return Object.assign(new MovieCardResponse(), {
       id: movie.id,
+      slug: movie.slug,
       title: movie.title,
       poster: this.image(movie.poster, `${movie.title} poster`),
       genres: movie.genres.map(toGenreRefResponse),
@@ -202,6 +208,7 @@ export class DiscoveryResponseMapper {
       people: facets.people.map((person) =>
         Object.assign(new PersonFacetResponse(), {
           id: person.id,
+          slug: person.slug,
           fullName: person.fullName,
           photo: this.image(person.photo, person.fullName),
           count: person.count,
@@ -228,6 +235,7 @@ export class DiscoveryResponseMapper {
     const { movie } = view;
     return Object.assign(new MovieDetailsResponse(), {
       id: movie.id,
+      slug: movie.slug,
       title: movie.title,
       status: movie.status,
       synopsis: movie.synopsis,
@@ -361,6 +369,7 @@ export class DiscoveryResponseMapper {
       items: page.items.map((person) =>
         Object.assign(new PublicPersonResponse(), {
           id: person.id,
+          slug: person.slug,
           fullName: person.fullName,
           photo: this.image(person.photo, person.fullName),
           roles: [...person.roles],
@@ -395,6 +404,7 @@ export class DiscoveryResponseMapper {
   theater(view: PublicTheaterView): PublicTheaterResponse {
     return Object.assign(new PublicTheaterResponse(), {
       id: view.id,
+      slug: view.slug,
       name: view.name,
       address: view.address,
       district: view.district,
@@ -429,6 +439,7 @@ export class DiscoveryResponseMapper {
   private cardFields(card: TheaterCardView) {
     return {
       id: card.id,
+      slug: card.slug,
       name: card.name,
       district: card.district,
       city: card.city,
@@ -450,6 +461,7 @@ export class DiscoveryResponseMapper {
       position: credit.position,
       person: {
         id: credit.person.id,
+        slug: credit.person.slug,
         fullName: credit.person.fullName,
         photo: this.image(credit.person.photo, credit.person.fullName),
       },
@@ -463,6 +475,7 @@ export class DiscoveryResponseMapper {
   private showtimeTheater(theater: ShowtimeTheaterRef): ShowtimeTheaterRefResponse {
     return Object.assign(new ShowtimeTheaterRefResponse(), {
       id: theater.id,
+      slug: theater.slug,
       name: theater.name,
       district: theater.district,
       city: theater.city,

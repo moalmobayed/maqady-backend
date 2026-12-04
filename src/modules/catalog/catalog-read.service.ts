@@ -1,3 +1,4 @@
+import { slugOf } from '../../common/slugs/slug-of';
 import { Injectable } from '@nestjs/common';
 import { AppError } from '../../common/errors/app-error';
 import { toPage } from '../../common/pagination/cursor';
@@ -123,6 +124,7 @@ export class CatalogReadService {
     return {
       items: rows.map((row) => ({
         id: row.id,
+        slug: slugOf(row),
         fullName: row.full_name,
         photo: row.photo_image_id === null ? null : (images.get(row.photo_image_id) ?? null),
         count: row.count,
@@ -212,6 +214,7 @@ export class CatalogReadService {
         row.id,
         {
           id: row.id,
+          slug: slugOf(row),
           title: row.title,
           status: row.status,
           runtimeMinutes: row.runtime_minutes,

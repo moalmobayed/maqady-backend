@@ -41,6 +41,8 @@ export interface MovieGenreRow extends GenreRow {
 export interface MovieRow {
   readonly id: number;
   readonly title: string;
+  /** Address of the public page (`/movies/{slug}`); follows the title. Null only on rows written by a release before slugs. */
+  readonly slug: string | null;
   readonly status: MovieStatus;
   readonly synopsis: string | null;
   readonly runtime_minutes: number | null;
@@ -117,6 +119,8 @@ export type MovieVideoRowUpdate = Partial<
 export interface PersonRow {
   readonly id: number;
   readonly full_name: string;
+  /** Address of the public page (`/people/{slug}`); follows the name. Null only on rows written by a release before slugs. */
+  readonly slug: string | null;
   readonly birth_date: CalendarDate | null;
   readonly birth_place: string | null;
   readonly nationality: string | null;
@@ -154,6 +158,7 @@ export type NewMovieCreditRow = Omit<MovieCreditRow, 'id'> & { readonly created_
 /** A credit of a movie with its person, for a movie's cast and crew. */
 export interface MovieCreditWithPersonRow extends MovieCreditRow {
   readonly full_name: string;
+  readonly slug: string | null;
   readonly photo_image_id: number | null;
 }
 
@@ -221,6 +226,7 @@ export interface SimilarMovieRow extends MovieRow {
  */
 export interface CastCountRow {
   readonly id: number;
+  readonly slug: string | null;
   readonly full_name: string;
   readonly photo_image_id: number | null;
   readonly count: number;
@@ -258,6 +264,8 @@ export interface MoviePhoto {
 /** A credited person, as a movie's cast and crew shows them. */
 export interface CreditedPerson {
   readonly id: number;
+  /** Address of the public page; the id as text for a row from before slugs. */
+  readonly slug: string;
   readonly fullName: string;
   readonly photo: StoredImage | null;
 }
@@ -274,6 +282,8 @@ export interface MovieCredit {
 /** A public movie as cards show it (home-page contract `MovieCard`, with the synopsis). */
 export interface MovieSummary {
   readonly id: number;
+  /** Address of the public page; the id as text for a row from before slugs. */
+  readonly slug: string;
   readonly title: string;
   readonly status: PublicMovieStatus;
   readonly synopsis: string;
@@ -343,6 +353,8 @@ export interface PublicPersonFilter {
 /** A person credited on a public movie. */
 export interface PublicPerson {
   readonly id: number;
+  /** Address of the public page; the id as text for a row from before slugs. */
+  readonly slug: string;
   readonly fullName: string;
   readonly photo: StoredImage | null;
   /** The roles set on the person and the roles they are credited in, in `CREDIT_ROLES` order. */
@@ -352,6 +364,8 @@ export interface PublicPerson {
 /** A cast member of the matching public movies, with how many of them they are in. */
 export interface PublicCastCount {
   readonly id: number;
+  /** Address of the public page; the id as text for a row from before slugs. */
+  readonly slug: string;
   readonly fullName: string;
   readonly photo: StoredImage | null;
   readonly count: number;
@@ -374,6 +388,8 @@ export interface MovieSchedulingInfo {
 /** A movie of any status, as the admin timeline and showtime lists show it. */
 export interface MovieRef {
   readonly id: number;
+  /** Address of the public page; the id as text for a row from before slugs. */
+  readonly slug: string;
   readonly title: string;
   readonly status: MovieStatus;
   readonly runtimeMinutes: number | null;
