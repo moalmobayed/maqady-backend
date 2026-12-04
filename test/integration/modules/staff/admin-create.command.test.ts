@@ -67,7 +67,7 @@ describe('npm run admin:create (integration)', () => {
     ]);
     const signIn = await testApp
       .http()
-      .post('/api/v1/admin/auth/sessions')
+      .post('/api/v1/auth/sessions')
       .send({ email: ENV.BOOTSTRAP_ADMIN_EMAIL, password: ENV.BOOTSTRAP_ADMIN_PASSWORD });
     expect(signIn.status).toBe(201);
     expect(signIn.body.staff.role).toBe('admin');

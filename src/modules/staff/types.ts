@@ -89,9 +89,12 @@ export interface CreateActiveStaffInput {
   readonly password: string;
 }
 
+/** `POST /auth/sessions`, for a staff member. */
 export interface StaffSignInInput {
   readonly email: string;
   readonly password: string;
+  /** "Remember me": a 30-day session instead of 1 day. */
+  readonly rememberMe: boolean;
 }
 
 /** A token pair for a staff session. */

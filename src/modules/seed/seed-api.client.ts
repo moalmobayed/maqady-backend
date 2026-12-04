@@ -11,14 +11,17 @@ export class SeedApiClient implements SeedApi {
 
   constructor(private readonly baseUrl: string) {}
 
-  /** Signs in through `POST /admin/auth/sessions`; later calls carry the access token. */
+  /** Signs in through `POST /auth/sessions`; later calls carry the access token. */
   async signIn(email: string, password: string): Promise<void> {
     const body = await this.request<SeedSignIn>(
       'POST',
-      '/admin/auth/sessions',
+      '/auth/sessions',
       { 'Content-Type': 'application/json' },
       JSON.stringify({ email, password }),
     );
+    if (body.kind !== 'staff') {
+      throw new Error('Seed: POST /auth/sessions signed in a customer, not an admin');
+    }
     this.authorization = `Bearer ${body.accessToken}`;
   }
 

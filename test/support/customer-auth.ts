@@ -46,7 +46,9 @@ export async function signInCustomer(
   email: string,
   password: string,
 ): Promise<CustomerSessionFixture> {
-  const session = await testApp.app.get(CustomerAuthService).signIn({ email, password });
+  const session = await testApp.app
+    .get(CustomerAuthService)
+    .signIn({ email, password, rememberMe: true });
   return fixtureOf(session, email, password);
 }
 

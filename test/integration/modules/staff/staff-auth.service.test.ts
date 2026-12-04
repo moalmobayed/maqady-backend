@@ -47,7 +47,7 @@ describe('StaffAuthService (integration)', () => {
     // The sign-in still reads the member as active (the change is not committed yet).
     const signIn = testApp.app
       .get(StaffAuthService)
-      .signIn({ email: member.email, password: member.password });
+      .signIn({ email: member.email, password: member.password, rememberMe: false });
     await waitForLockWaiters(testApp.knex, 1);
     release();
 

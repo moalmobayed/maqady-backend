@@ -5,13 +5,14 @@ const HOUR_SECONDS = 3600;
 const DAY_SECONDS = 24 * HOUR_SECONDS;
 
 /**
- * How long a session lasts from its sign-in (design §10.2): 12 hours for staff, 30 days for
- * customers. Refreshing never extends it.
+ * How long a session lasts from its sign-in, for staff and customers alike: 30 days when the
+ * sign-in ticked "Remember me" (a registration counts as remembered), 1 day otherwise. Refreshing
+ * never extends it.
  */
-export const SESSION_LIFETIME_SECONDS: Readonly<Record<TokenAudience, number>> = {
-  staff: 12 * HOUR_SECONDS,
-  customer: 30 * DAY_SECONDS,
-};
+export const SESSION_LIFETIME_SECONDS = {
+  remembered: 30 * DAY_SECONDS,
+  unremembered: DAY_SECONDS,
+} as const;
 
 /**
  * Design §10.2: presenting a rotated refresh token again within this many seconds of its rotation

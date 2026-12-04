@@ -16,7 +16,7 @@ import { StaffRepository } from './staff.repository';
  * - no such staff session, or one of another member: null (`UNAUTHENTICATED`);
  * - a member who is not active: `ACCOUNT_DEACTIVATED`;
  * - a revoked session (sign-out, demotion, reuse): `SESSION_REVOKED`;
- * - a session past its 12 hours: `SESSION_EXPIRED`.
+ * - a session past its end (1 day, or 30 with "Remember me"): `SESSION_EXPIRED`.
  *
  * The role comes from the database, never the token, so a demotion applies on the next request.
  */

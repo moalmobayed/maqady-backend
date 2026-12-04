@@ -158,175 +158,6 @@ paths:
       tags:
         - Health
       security: []
-  /admin/auth/sessions:
-    post:
-      description: |-
-        Public: the staff sign-in page (`/admin/login`) calls it with an email and password, and gets a token pair plus who signed in.
-
-        - A wrong password, an unknown email and an invited member who has not set a password all answer `INVALID_CREDENTIALS`; the answer never says which.
-        - A deactivated member with the right password gets `ACCOUNT_DEACTIVATED`.
-        - The access token lasts 15 minutes; the refresh token rotates on every refresh, and the session ends 12 hours after sign-in however often it is refreshed.
-        - Limited to 5 attempts per minute per address and email, and 20 per minute per address (`RATE_LIMITED`).
-        - Responses carry credentials, so `Idempotency-Key` is ignored; a repeated sign-in opens a second session.
-      operationId: signIn
-      parameters: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/StaffSignInRequest'
-      responses:
-        '201':
-          description: Signed in
-          headers:
-            X-Request-Id:
-              description: Correlation id for this request. Quote it when reporting a problem.
-              schema:
-                type: string
-                format: uuid
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/StaffSessionResponse'
-        '400':
-          description: '`VALIDATION_FAILED`: The body, query, path or a header failed validation. When the request could be parsed, `details.fields` lists each problem as `{ field, messages }`, with dotted paths such as `seats.0.label` (a header appears under its name, for example `Idempotency-Key`). `details` is null when the body could not be read, for example malformed JSON.'
-          headers:
-            X-Request-Id:
-              description: Correlation id for this request. Quote it when reporting a problem.
-              schema:
-                type: string
-                format: uuid
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              examples:
-                VALIDATION_FAILED:
-                  summary: VALIDATION_FAILED
-                  value:
-                    error:
-                      code: VALIDATION_FAILED
-                      message: The request is not valid.
-                      details:
-                        fields:
-                          - field: seats.0.label
-                            messages:
-                              - label must be a string
-                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
-        '401':
-          description: '`INVALID_CREDENTIALS`: Sign-in failed. The answer never says which of the two was wrong.'
-          headers:
-            X-Request-Id:
-              description: Correlation id for this request. Quote it when reporting a problem.
-              schema:
-                type: string
-                format: uuid
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              examples:
-                INVALID_CREDENTIALS:
-                  summary: INVALID_CREDENTIALS
-                  value:
-                    error:
-                      code: INVALID_CREDENTIALS
-                      message: The email or password is incorrect.
-                      details: null
-                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
-        '403':
-          description: '`ACCOUNT_DEACTIVATED`: The staff account was deactivated by an admin.'
-          headers:
-            X-Request-Id:
-              description: Correlation id for this request. Quote it when reporting a problem.
-              schema:
-                type: string
-                format: uuid
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              examples:
-                ACCOUNT_DEACTIVATED:
-                  summary: ACCOUNT_DEACTIVATED
-                  value:
-                    error:
-                      code: ACCOUNT_DEACTIVATED
-                      message: This staff account is deactivated.
-                      details: null
-                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
-        '413':
-          description: '`PAYLOAD_TOO_LARGE`: JSON bodies are limited to 1 MB.'
-          headers:
-            X-Request-Id:
-              description: Correlation id for this request. Quote it when reporting a problem.
-              schema:
-                type: string
-                format: uuid
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              examples:
-                PAYLOAD_TOO_LARGE:
-                  summary: PAYLOAD_TOO_LARGE
-                  value:
-                    error:
-                      code: PAYLOAD_TOO_LARGE
-                      message: The request body is too large.
-                      details: null
-                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
-        '429':
-          description: '`RATE_LIMITED`: A rate limit was reached. Wait for the number of seconds in the `Retry-After` header, then retry.'
-          headers:
-            X-Request-Id:
-              description: Correlation id for this request. Quote it when reporting a problem.
-              schema:
-                type: string
-                format: uuid
-            Retry-After:
-              description: Seconds to wait before retrying
-              schema:
-                type: integer
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              examples:
-                RATE_LIMITED:
-                  summary: RATE_LIMITED
-                  value:
-                    error:
-                      code: RATE_LIMITED
-                      message: Too many requests. Try again shortly.
-                      details: null
-                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
-        '500':
-          description: '`INTERNAL`: An unexpected error. Quote `correlationId` when reporting it.'
-          headers:
-            X-Request-Id:
-              description: Correlation id for this request. Quote it when reporting a problem.
-              schema:
-                type: string
-                format: uuid
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              examples:
-                INTERNAL:
-                  summary: INTERNAL
-                  value:
-                    error:
-                      code: INTERNAL
-                      message: Something went wrong on our side.
-                      details: null
-                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
-      summary: Staff sign-in
-      tags:
-        - 'Admin: auth'
-      security: []
   /admin/auth/tokens:
     post:
       description: |-
@@ -334,7 +165,7 @@ paths:
 
         - The same token again within 30 seconds of its use answers `REFRESH_CONFLICT` and revokes nothing: another tab or a retry already refreshed, so read the tokens it stored.
         - After 30 seconds, an already-used token is treated as stolen: the whole session is revoked (`SESSION_REVOKED`) and the member must sign in again.
-        - `SESSION_EXPIRED` 12 hours after sign-in; `ACCOUNT_DEACTIVATED` once an admin deactivated the member; `UNAUTHENTICATED` for a token nobody issued.
+        - `SESSION_EXPIRED` once the session ends (1 day after sign-in, 30 days with "Remember me"); `ACCOUNT_DEACTIVATED` once an admin deactivated the member; `UNAUTHENTICATED` for a token nobody issued.
         - Responses carry credentials, so `Idempotency-Key` is ignored.
       operationId: refresh
       parameters: []
@@ -6868,7 +6699,7 @@ paths:
 
         - An email that already has an account, in any letter case, is `EMAIL_TAKEN`.
         - The verification link opens `/verify-email?token=` and works for 24 hours. Verification blocks nothing.
-        - The access token lasts 15 minutes; the session ends 30 days after sign-in however often it is refreshed.
+        - The access token lasts 1 day; the session ends 30 days after sign-in however often it is refreshed.
         - Limited to 5 registrations per hour per address (`RATE_LIMITED`).
         - Responses carry credentials, so `Idempotency-Key` is ignored and nothing is stored. A repeated registration answers `EMAIL_TAKEN`.
       operationId: registerCustomer
@@ -7006,175 +6837,6 @@ paths:
                       details: null
                       correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
       summary: Create a customer account
-      tags:
-        - Auth
-      security: []
-  /auth/sessions:
-    post:
-      description: |-
-        Public: the Sign in form (`/login`, standalone or in the booking flow). Returns a token pair and the customer.
-
-        - A wrong password and an unknown email both answer `INVALID_CREDENTIALS`; the answer never says which.
-        - A blocked customer with the right password gets `ACCOUNT_BLOCKED`: show the "Account blocked" screen.
-        - The access token lasts 15 minutes; the refresh token rotates on every refresh, and the session ends 30 days after sign-in.
-        - Limited to 5 attempts per minute per address and email, and 20 per minute per address (`RATE_LIMITED`, "too many attempts").
-        - Responses carry credentials, so `Idempotency-Key` is ignored and nothing is stored. A repeated sign-in opens a second session.
-      operationId: signInCustomer
-      parameters: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CustomerSignInRequest'
-      responses:
-        '201':
-          description: Signed in
-          headers:
-            X-Request-Id:
-              description: Correlation id for this request. Quote it when reporting a problem.
-              schema:
-                type: string
-                format: uuid
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/CustomerSessionResponse'
-        '400':
-          description: '`VALIDATION_FAILED`: The body, query, path or a header failed validation. When the request could be parsed, `details.fields` lists each problem as `{ field, messages }`, with dotted paths such as `seats.0.label` (a header appears under its name, for example `Idempotency-Key`). `details` is null when the body could not be read, for example malformed JSON.'
-          headers:
-            X-Request-Id:
-              description: Correlation id for this request. Quote it when reporting a problem.
-              schema:
-                type: string
-                format: uuid
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              examples:
-                VALIDATION_FAILED:
-                  summary: VALIDATION_FAILED
-                  value:
-                    error:
-                      code: VALIDATION_FAILED
-                      message: The request is not valid.
-                      details:
-                        fields:
-                          - field: seats.0.label
-                            messages:
-                              - label must be a string
-                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
-        '401':
-          description: '`INVALID_CREDENTIALS`: Sign-in failed. The answer never says which of the two was wrong.'
-          headers:
-            X-Request-Id:
-              description: Correlation id for this request. Quote it when reporting a problem.
-              schema:
-                type: string
-                format: uuid
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              examples:
-                INVALID_CREDENTIALS:
-                  summary: INVALID_CREDENTIALS
-                  value:
-                    error:
-                      code: INVALID_CREDENTIALS
-                      message: The email or password is incorrect.
-                      details: null
-                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
-        '403':
-          description: '`ACCOUNT_BLOCKED`: The customer account was blocked by an admin. Contact the cinema.'
-          headers:
-            X-Request-Id:
-              description: Correlation id for this request. Quote it when reporting a problem.
-              schema:
-                type: string
-                format: uuid
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              examples:
-                ACCOUNT_BLOCKED:
-                  summary: ACCOUNT_BLOCKED
-                  value:
-                    error:
-                      code: ACCOUNT_BLOCKED
-                      message: This account is blocked.
-                      details: null
-                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
-        '413':
-          description: '`PAYLOAD_TOO_LARGE`: JSON bodies are limited to 1 MB.'
-          headers:
-            X-Request-Id:
-              description: Correlation id for this request. Quote it when reporting a problem.
-              schema:
-                type: string
-                format: uuid
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              examples:
-                PAYLOAD_TOO_LARGE:
-                  summary: PAYLOAD_TOO_LARGE
-                  value:
-                    error:
-                      code: PAYLOAD_TOO_LARGE
-                      message: The request body is too large.
-                      details: null
-                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
-        '429':
-          description: '`RATE_LIMITED`: A rate limit was reached. Wait for the number of seconds in the `Retry-After` header, then retry.'
-          headers:
-            X-Request-Id:
-              description: Correlation id for this request. Quote it when reporting a problem.
-              schema:
-                type: string
-                format: uuid
-            Retry-After:
-              description: Seconds to wait before retrying
-              schema:
-                type: integer
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              examples:
-                RATE_LIMITED:
-                  summary: RATE_LIMITED
-                  value:
-                    error:
-                      code: RATE_LIMITED
-                      message: Too many requests. Try again shortly.
-                      details: null
-                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
-        '500':
-          description: '`INTERNAL`: An unexpected error. Quote `correlationId` when reporting it.'
-          headers:
-            X-Request-Id:
-              description: Correlation id for this request. Quote it when reporting a problem.
-              schema:
-                type: string
-                format: uuid
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              examples:
-                INTERNAL:
-                  summary: INTERNAL
-                  value:
-                    error:
-                      code: INTERNAL
-                      message: Something went wrong on our side.
-                      details: null
-                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
-      summary: Customer sign-in
       tags:
         - Auth
       security: []
@@ -8639,6 +8301,187 @@ paths:
         - Profile
       security:
         - customer: []
+  /auth/sessions:
+    post:
+      description: |-
+        Public: the one sign-in form, for customers (`/login`, standalone or in the booking flow) and staff alike. Returns a token pair, `kind` (`customer` or `staff`) and who signed in; send staff to the dashboard.
+
+        - A staff member and a customer account with the same email and password: staff wins.
+        - A wrong password and an unknown email both answer `INVALID_CREDENTIALS`; the answer never says which, nor which kind of account the email has. So does an invited member who has not set a password.
+        - A blocked customer with the right password gets `ACCOUNT_BLOCKED` (show the "Account blocked" screen); a deactivated staff member, `ACCOUNT_DEACTIVATED`.
+        - The access token lasts 1 day. The session lasts 30 days with `rememberMe: true` and 1 day without, however often it is refreshed. Refresh at `POST /auth/tokens` for a customer and `POST /admin/auth/tokens` for staff.
+        - Limited to 5 attempts per minute per address and email, and 20 per minute per address (`RATE_LIMITED`, "too many attempts").
+        - Responses carry credentials, so `Idempotency-Key` is ignored and nothing is stored. A repeated sign-in opens a second session.
+      operationId: signIn
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignInRequest'
+      responses:
+        '201':
+          description: Signed in
+          headers:
+            X-Request-Id:
+              description: Correlation id for this request. Quote it when reporting a problem.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignInResponse'
+        '400':
+          description: '`VALIDATION_FAILED`: The body, query, path or a header failed validation. When the request could be parsed, `details.fields` lists each problem as `{ field, messages }`, with dotted paths such as `seats.0.label` (a header appears under its name, for example `Idempotency-Key`). `details` is null when the body could not be read, for example malformed JSON.'
+          headers:
+            X-Request-Id:
+              description: Correlation id for this request. Quote it when reporting a problem.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                VALIDATION_FAILED:
+                  summary: VALIDATION_FAILED
+                  value:
+                    error:
+                      code: VALIDATION_FAILED
+                      message: The request is not valid.
+                      details:
+                        fields:
+                          - field: seats.0.label
+                            messages:
+                              - label must be a string
+                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
+        '401':
+          description: '`INVALID_CREDENTIALS`: Sign-in failed. The answer never says which of the two was wrong.'
+          headers:
+            X-Request-Id:
+              description: Correlation id for this request. Quote it when reporting a problem.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                INVALID_CREDENTIALS:
+                  summary: INVALID_CREDENTIALS
+                  value:
+                    error:
+                      code: INVALID_CREDENTIALS
+                      message: The email or password is incorrect.
+                      details: null
+                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
+        '403':
+          description: |-
+            `ACCOUNT_BLOCKED`: The customer account was blocked by an admin. Contact the cinema.
+
+            `ACCOUNT_DEACTIVATED`: The staff account was deactivated by an admin.
+          headers:
+            X-Request-Id:
+              description: Correlation id for this request. Quote it when reporting a problem.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                ACCOUNT_BLOCKED:
+                  summary: ACCOUNT_BLOCKED
+                  value:
+                    error:
+                      code: ACCOUNT_BLOCKED
+                      message: This account is blocked.
+                      details: null
+                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
+                ACCOUNT_DEACTIVATED:
+                  summary: ACCOUNT_DEACTIVATED
+                  value:
+                    error:
+                      code: ACCOUNT_DEACTIVATED
+                      message: This staff account is deactivated.
+                      details: null
+                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
+        '413':
+          description: '`PAYLOAD_TOO_LARGE`: JSON bodies are limited to 1 MB.'
+          headers:
+            X-Request-Id:
+              description: Correlation id for this request. Quote it when reporting a problem.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                PAYLOAD_TOO_LARGE:
+                  summary: PAYLOAD_TOO_LARGE
+                  value:
+                    error:
+                      code: PAYLOAD_TOO_LARGE
+                      message: The request body is too large.
+                      details: null
+                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
+        '429':
+          description: '`RATE_LIMITED`: A rate limit was reached. Wait for the number of seconds in the `Retry-After` header, then retry.'
+          headers:
+            X-Request-Id:
+              description: Correlation id for this request. Quote it when reporting a problem.
+              schema:
+                type: string
+                format: uuid
+            Retry-After:
+              description: Seconds to wait before retrying
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                RATE_LIMITED:
+                  summary: RATE_LIMITED
+                  value:
+                    error:
+                      code: RATE_LIMITED
+                      message: Too many requests. Try again shortly.
+                      details: null
+                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
+        '500':
+          description: '`INTERNAL`: An unexpected error. Quote `correlationId` when reporting it.'
+          headers:
+            X-Request-Id:
+              description: Correlation id for this request. Quote it when reporting a problem.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                INTERNAL:
+                  summary: INTERNAL
+                  value:
+                    error:
+                      code: INTERNAL
+                      message: Something went wrong on our side.
+                      details: null
+                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
+      summary: Sign in (customers and staff)
+      tags:
+        - Auth
+      security: []
   /admin/movies:
     get:
       description: |-
@@ -30780,99 +30623,6 @@ components:
           description: Always `ok`. A failed check answers with an error response instead.
       required:
         - status
-    StaffSignInRequest:
-      type: object
-      properties:
-        email:
-          type: string
-          format: email
-          nullable: false
-          maxLength: 320
-          example: mona.adel@maqady.example
-          description: The staff email. Letter case does not matter.
-        password:
-          type: string
-          format: password
-          nullable: false
-          minLength: 1
-          maxLength: 128
-          example: Cinema2026
-          description: The password as typed. The password policy is not checked here.
-      required:
-        - email
-        - password
-    StaffRole:
-      type: string
-      enum:
-        - admin
-        - box_office
-      description: '`admin` sees every screen; `box_office` sees Bookings, Customers and Scan tickets. Read from the database on every request.'
-    StaffProfileResponse:
-      type: object
-      properties:
-        id:
-          type: integer
-          nullable: false
-          example: 3
-          description: Staff member id.
-        fullName:
-          type: string
-          nullable: false
-          example: Mona Adel
-          description: Full name.
-        email:
-          type: string
-          format: email
-          nullable: false
-          example: mona.adel@maqady.example
-          description: Staff email.
-        role:
-          nullable: false
-          example: admin
-          description: '`admin` sees every screen; `box_office` sees Bookings, Customers and Scan tickets. Read from the database on every request.'
-          allOf:
-            - $ref: '#/components/schemas/StaffRole'
-      required:
-        - id
-        - fullName
-        - email
-        - role
-    StaffSessionResponse:
-      type: object
-      properties:
-        accessToken:
-          type: string
-          nullable: false
-          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl
-          description: 'Send as `Authorization: Bearer <accessToken>`. Valid 15 minutes; keep it in memory only.'
-        accessTokenExpiresAt:
-          type: string
-          format: date-time
-          nullable: false
-          example: '2026-10-20T19:45:00+03:00'
-          description: When the access token stops working. Refresh shortly before.
-        refreshToken:
-          type: string
-          nullable: false
-          example: q3VbI2vT0xSx5n2b7i1d9mJ8kQe4zW6yR0tP5uL3aGc
-          description: Opaque, single use. Exchange it at the refresh route for a new pair, and store the new one in place of this one.
-        refreshTokenExpiresAt:
-          type: string
-          format: date-time
-          nullable: false
-          example: '2026-10-21T07:30:00+03:00'
-          description: 'When the session ends: 12 hours after sign-in for staff, 30 days for customers. Refreshing never extends it; sign in again after.'
-        staff:
-          nullable: false
-          description: Who signed in, for the dashboard shell.
-          allOf:
-            - $ref: '#/components/schemas/StaffProfileResponse'
-      required:
-        - accessToken
-        - accessTokenExpiresAt
-        - refreshToken
-        - refreshTokenExpiresAt
-        - staff
     RefreshTokensRequest:
       type: object
       properties:
@@ -30893,7 +30643,7 @@ components:
           type: string
           nullable: false
           example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl
-          description: 'Send as `Authorization: Bearer <accessToken>`. Valid 15 minutes; keep it in memory only.'
+          description: 'Send as `Authorization: Bearer <accessToken>`. Valid 1 day; keep it out of reach of page scripts (memory or an httpOnly cookie).'
         accessTokenExpiresAt:
           type: string
           format: date-time
@@ -30910,7 +30660,7 @@ components:
           format: date-time
           nullable: false
           example: '2026-10-21T07:30:00+03:00'
-          description: 'When the session ends: 12 hours after sign-in for staff, 30 days for customers. Refreshing never extends it; sign in again after.'
+          description: 'When the session ends: 30 days after sign-in with "Remember me" (or a registration), 1 day without. Refreshing never extends it; sign in again after.'
       required:
         - accessToken
         - accessTokenExpiresAt
@@ -30949,6 +30699,42 @@ components:
       required:
         - token
         - password
+    StaffRole:
+      type: string
+      enum:
+        - admin
+        - box_office
+      description: '`admin` sees every screen; `box_office` sees Bookings, Customers and Scan tickets. Read from the database on every request.'
+    StaffProfileResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          nullable: false
+          example: 3
+          description: Staff member id.
+        fullName:
+          type: string
+          nullable: false
+          example: Mona Adel
+          description: Full name.
+        email:
+          type: string
+          format: email
+          nullable: false
+          example: mona.adel@maqady.example
+          description: Staff email.
+        role:
+          nullable: false
+          example: admin
+          description: '`admin` sees every screen; `box_office` sees Bookings, Customers and Scan tickets. Read from the database on every request.'
+          allOf:
+            - $ref: '#/components/schemas/StaffRole'
+      required:
+        - id
+        - fullName
+        - email
+        - role
     StaffStatus:
       type: string
       enum:
@@ -32380,7 +32166,7 @@ components:
           type: string
           nullable: false
           example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl
-          description: 'Send as `Authorization: Bearer <accessToken>`. Valid 15 minutes; keep it in memory only.'
+          description: 'Send as `Authorization: Bearer <accessToken>`. Valid 1 day; keep it out of reach of page scripts (memory or an httpOnly cookie).'
         accessTokenExpiresAt:
           type: string
           format: date-time
@@ -32397,7 +32183,7 @@ components:
           format: date-time
           nullable: false
           example: '2026-10-21T07:30:00+03:00'
-          description: 'When the session ends: 12 hours after sign-in for staff, 30 days for customers. Refreshing never extends it; sign in again after.'
+          description: 'When the session ends: 30 days after sign-in with "Remember me" (or a registration), 1 day without. Refreshing never extends it; sign in again after.'
         customer:
           nullable: false
           description: Who is signed in, as `GET /me` returns it.
@@ -32409,27 +32195,6 @@ components:
         - refreshToken
         - refreshTokenExpiresAt
         - customer
-    CustomerSignInRequest:
-      type: object
-      properties:
-        email:
-          type: string
-          format: email
-          nullable: false
-          maxLength: 320
-          example: layla.hassan@example.com
-          description: The account email. Letter case does not matter.
-        password:
-          type: string
-          format: password
-          nullable: false
-          minLength: 1
-          maxLength: 128
-          example: Cinema2026
-          description: The password as typed. The password policy is not checked here.
-      required:
-        - email
-        - password
     EmailVerificationRequest:
       type: object
       properties:
@@ -32513,6 +32278,89 @@ components:
       required:
         - currentPassword
         - newPassword
+    SignInRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          nullable: false
+          maxLength: 320
+          example: layla.hassan@example.com
+          description: The customer or staff email. Letter case does not matter.
+        password:
+          type: string
+          format: password
+          nullable: false
+          minLength: 1
+          maxLength: 128
+          example: Cinema2026
+          description: The password as typed. The password policy is not checked here.
+        rememberMe:
+          type: boolean
+          default: false
+          example: true
+          description: '"Remember me": the session lasts 30 days instead of 1 day. Leave it out or send `false` on a shared computer.'
+      required:
+        - email
+        - password
+    AccountKind:
+      type: string
+      enum:
+        - customer
+        - staff
+      description: 'Who signed in: `customer` (go on in the website; refresh at `POST /auth/tokens`) or `staff` (open the dashboard; refresh at `POST /admin/auth/tokens`).'
+    SignInResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+          nullable: false
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl
+          description: 'Send as `Authorization: Bearer <accessToken>`. Valid 1 day; keep it out of reach of page scripts (memory or an httpOnly cookie).'
+        accessTokenExpiresAt:
+          type: string
+          format: date-time
+          nullable: false
+          example: '2026-10-20T19:45:00+03:00'
+          description: When the access token stops working. Refresh shortly before.
+        refreshToken:
+          type: string
+          nullable: false
+          example: q3VbI2vT0xSx5n2b7i1d9mJ8kQe4zW6yR0tP5uL3aGc
+          description: Opaque, single use. Exchange it at the refresh route for a new pair, and store the new one in place of this one.
+        refreshTokenExpiresAt:
+          type: string
+          format: date-time
+          nullable: false
+          example: '2026-10-21T07:30:00+03:00'
+          description: 'When the session ends: 30 days after sign-in with "Remember me" (or a registration), 1 day without. Refreshing never extends it; sign in again after.'
+        kind:
+          nullable: false
+          example: customer
+          description: 'Who signed in: `customer` (go on in the website; refresh at `POST /auth/tokens`) or `staff` (open the dashboard; refresh at `POST /admin/auth/tokens`).'
+          allOf:
+            - $ref: '#/components/schemas/AccountKind'
+        customer:
+          nullable: true
+          description: The customer, as `GET /me` returns it; null for staff.
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/CustomerProfileResponse'
+        staff:
+          nullable: true
+          description: The staff member, as `GET /admin/me` returns it; null for a customer.
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/StaffProfileResponse'
+      required:
+        - accessToken
+        - accessTokenExpiresAt
+        - refreshToken
+        - refreshTokenExpiresAt
+        - kind
+        - customer
+        - staff
     CatalogMovieStatus:
       type: string
       enum:

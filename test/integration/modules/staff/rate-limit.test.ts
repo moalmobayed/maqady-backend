@@ -6,7 +6,7 @@ import type { TestApp } from '../../../support/types';
 // these suites hash real passwords with scrypt, so they set their own.
 jest.setTimeout(60_000);
 
-const SIGN_IN = '/api/v1/admin/auth/sessions';
+const SIGN_IN = '/api/v1/auth/sessions';
 
 /** Design 10.6 with the production limits: 5 per minute per address and email, 20 per address. */
 describe('Staff sign-in rate limits (integration)', () => {

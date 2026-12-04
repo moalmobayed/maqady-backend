@@ -35,6 +35,7 @@ import { PaymentsModule } from './modules/payments/payments.module';
 import { SearchModule } from './modules/search/search.module';
 import { SeatingModule } from './modules/seating/seating.module';
 import { ShowtimesModule } from './modules/showtimes/showtimes.module';
+import { SignInModule } from './modules/sign-in/sign-in.module';
 import { StaffModule } from './modules/staff/staff.module';
 import { TheatersModule } from './modules/theaters/theaters.module';
 
@@ -80,6 +81,7 @@ export class AppModule {
         TheatersModule,
         MessageLogModule,
         CustomersModule,
+        SignInModule,
         CatalogModule,
         HallsModule,
         DiscoveryModule,

@@ -18,7 +18,7 @@ import type { StaffSession, TestApp } from '../../../support/types';
 jest.setTimeout(60_000);
 
 const STAFF = '/api/v1/admin/staff';
-const SIGN_IN = '/api/v1/admin/auth/sessions';
+const SIGN_IN = '/api/v1/auth/sessions';
 const RESET_REQUESTS = '/api/v1/admin/auth/password-reset-requests';
 const SETUPS = '/api/v1/admin/auth/password-setups';
 const ME = '/api/v1/admin/me';

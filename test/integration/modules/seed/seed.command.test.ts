@@ -164,7 +164,7 @@ describe('npm run seed', () => {
         },
         () => {},
       ),
-    ).rejects.toThrow('Seed: POST /admin/auth/sessions answered 401 INVALID_CREDENTIALS');
+    ).rejects.toThrow('Seed: POST /auth/sessions answered 401 INVALID_CREDENTIALS');
   });
 
   it('gives the home page what the contract examples show', async () => {

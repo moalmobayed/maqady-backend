@@ -276,6 +276,7 @@ export interface SeedGenreRow {
 /** The part of a staff sign-in the seed reads. */
 export interface SeedSignIn {
   readonly accessToken: string;
+  readonly kind: 'customer' | 'staff';
 }
 
 export interface SeedNamedRow {

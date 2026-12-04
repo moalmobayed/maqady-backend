@@ -78,17 +78,30 @@ describe('StaffAuthService', () => {
   });
 
   describe('signIn', () => {
-    it('opens a 12-hour staff session, records the sign-in and signs an access token', async () => {
+    it('opens a 30-day staff session with "Remember me"', async () => {
+      await service.signIn({
+        email: 'mona@maqady.example',
+        password: 'Cinema2026',
+        rememberMe: true,
+      });
+      expect(sessions.open).toHaveBeenCalledWith({
+        owner: { audience: 'staff', id: 3 },
+        lifetimeSeconds: 2_592_000,
+      });
+    });
+
+    it('opens a 1-day staff session, records the sign-in and signs an access token', async () => {
       const result = await service.signIn({
         email: ' Mona@Maqady.example ',
         password: 'Cinema2026',
+        rememberMe: false,
       });
 
       expect(staff.findByEmail).toHaveBeenCalledWith('Mona@Maqady.example');
       expect(passwords.verify).toHaveBeenCalledWith('Cinema2026', HASH);
       expect(sessions.open).toHaveBeenCalledWith({
         owner: { audience: 'staff', id: 3 },
-        lifetimeSeconds: 43_200,
+        lifetimeSeconds: 86_400,
       });
       expect(staff.recordSignIn).toHaveBeenCalledWith(3, HASH, NOW);
       expect(accessTokens.sign).toHaveBeenCalledWith({
@@ -106,7 +119,7 @@ describe('StaffAuthService', () => {
         staffUserId: 3,
         sessionId: 30,
         accessToken: 'a.b.c',
-        accessTokenExpiresAt: new Date('2026-10-20T10:15:00Z'),
+        accessTokenExpiresAt: new Date('2026-10-21T10:00:00Z'),
         refreshToken: 'r'.repeat(43),
         refreshTokenExpiresAt: new Date('2026-10-20T22:00:00Z'),
       });
@@ -117,7 +130,7 @@ describe('StaffAuthService', () => {
       staff.recordSignIn.mockResolvedValue(undefined);
       staff.findById.mockResolvedValue(member({ status: 'deactivated' }));
       await expect(
-        service.signIn({ email: 'mona@maqady.example', password: 'Cinema2026' }),
+        service.signIn({ email: 'mona@maqady.example', password: 'Cinema2026', rememberMe: false }),
       ).rejects.toMatchObject({ code: 'ACCOUNT_DEACTIVATED' });
       expect(sessions.open).not.toHaveBeenCalled();
       expect(audit.record).not.toHaveBeenCalled();
@@ -126,7 +139,7 @@ describe('StaffAuthService', () => {
     it('answers INVALID_CREDENTIALS and opens no session when the password changed before the sign-in was recorded', async () => {
       staff.recordSignIn.mockResolvedValue(undefined);
       await expect(
-        service.signIn({ email: 'mona@maqady.example', password: 'Cinema2026' }),
+        service.signIn({ email: 'mona@maqady.example', password: 'Cinema2026', rememberMe: false }),
       ).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
       expect(staff.findById).toHaveBeenCalledWith(3);
       expect(sessions.open).not.toHaveBeenCalled();
@@ -137,7 +150,7 @@ describe('StaffAuthService', () => {
       staff.findByEmail.mockResolvedValue(undefined);
       passwords.verify.mockResolvedValue(false);
       await expect(
-        service.signIn({ email: 'nobody@x.example', password: 'p' }),
+        service.signIn({ email: 'nobody@x.example', password: 'p', rememberMe: false }),
       ).rejects.toMatchObject({
         code: 'INVALID_CREDENTIALS',
       });
@@ -148,14 +161,14 @@ describe('StaffAuthService', () => {
     it('answers INVALID_CREDENTIALS for a wrong password and for a member without a password', async () => {
       passwords.verify.mockResolvedValue(false);
       await expect(
-        service.signIn({ email: 'mona@maqady.example', password: 'x' }),
+        service.signIn({ email: 'mona@maqady.example', password: 'x', rememberMe: false }),
       ).rejects.toMatchObject({
         code: 'INVALID_CREDENTIALS',
       });
 
       staff.findByEmail.mockResolvedValue(member({ status: 'invited', password_hash: null }));
       await expect(
-        service.signIn({ email: 'mona@maqady.example', password: 'x' }),
+        service.signIn({ email: 'mona@maqady.example', password: 'x', rememberMe: false }),
       ).rejects.toMatchObject({
         code: 'INVALID_CREDENTIALS',
       });
@@ -165,12 +178,12 @@ describe('StaffAuthService', () => {
     it('answers ACCOUNT_DEACTIVATED only once the password matched', async () => {
       staff.findByEmail.mockResolvedValue(member({ status: 'deactivated' }));
       await expect(
-        service.signIn({ email: 'mona@maqady.example', password: 'Cinema2026' }),
+        service.signIn({ email: 'mona@maqady.example', password: 'Cinema2026', rememberMe: false }),
       ).rejects.toMatchObject({ code: 'ACCOUNT_DEACTIVATED' });
 
       passwords.verify.mockResolvedValue(false);
       await expect(
-        service.signIn({ email: 'mona@maqady.example', password: 'wrong' }),
+        service.signIn({ email: 'mona@maqady.example', password: 'wrong', rememberMe: false }),
       ).rejects.toMatchObject({
         code: 'INVALID_CREDENTIALS',
       });

@@ -948,11 +948,15 @@ Completed, Refunded, Failed and Abandoned bookings can't be edited (`BOOKING_NOT
 
 ### 10.2 Tokens and sessions
 
-- **Access token.** A JWT (HS256) valid for 15 minutes, carrying `sub`, `aud` (`customer` or
+- **Access token.** A JWT (HS256) valid for 1 day (raised from 15 minutes), carrying `sub`, `aud` (`customer` or
   `staff`) and `sid`, the session id. Separate secrets per audience. The token carries no
   role; the guard reads the role from the database (§10.3).
 - **Refresh token.** An opaque 32-byte random value. Only its SHA-256 hash is stored, in
-  `sessions`. It lasts 30 days for customers and 12 hours for staff.
+  `sessions`. It lasts 30 days when the sign-in ticked "Remember me" (and after a registration),
+  1 day otherwise, for customers and staff alike.
+- **One sign-in.** `POST /auth/sessions` signs customers and staff in through one form: staff
+  is tried first, then the customer account; the answer says `kind` (`customer` or `staff`).
+  A staff member and a customer with the same email and password sign in as staff.
   - The lifetime is absolute: it runs from the sign-in, and a rotated token keeps the family's
     `expires_at`. Refreshing never extends a session, so a stolen token can't be kept alive by
     refreshing (U2a).
@@ -1141,7 +1145,7 @@ customer by account rather than address for the same shared-address reason (U1,
 | `GET /bookings/{ref}/history` | Owner | |
 | `POST /bookings/{ref}/ticket-deliveries` ("Email again") | Owner | S |
 | `GET /me/bookings?tab=upcoming\|past` | Customer | |
-| `POST /auth/registrations` (sign up) · `POST /auth/sessions` (sign in) · `POST /auth/tokens` (refresh) | Public | |
+| `POST /auth/registrations` (sign up) · `POST /auth/sessions` (sign in, customers and staff) · `POST /auth/tokens` (refresh) | Public | |
 | `DELETE /auth/sessions/current` (sign out) | Customer | |
 | `POST /auth/email-verifications` (with the emailed token) · `POST /auth/password-reset-requests` · `POST /auth/password-resets` (with the emailed token) | Public | |
 | `POST /auth/email-verification-requests` (resend) | Customer | |
@@ -1171,7 +1175,7 @@ E.164 phone or an Egyptian local mobile (`01012345678`), stored as E.164.
 
 | Route | Access | S |
 |---|---|---|
-| `POST /admin/auth/sessions` · `POST /admin/auth/tokens` · `POST /admin/auth/password-reset-requests` · `POST /admin/auth/password-setups` (with an invite or reset token) | Public | |
+| `POST /admin/auth/tokens` · `POST /admin/auth/password-reset-requests` · `POST /admin/auth/password-setups` (with an invite or reset token) | Public | |
 | `DELETE /admin/auth/sessions/current` · `GET /admin/me` (name and role for the shell) | Staff | |
 | `GET /admin/staff` · `PATCH /admin/staff/{id}` (role, status) | Admin | |
 | `POST /admin/staff` (invite) · `POST /admin/staff/{id}/invitations` (resend) | Admin | S |
@@ -1914,7 +1918,7 @@ The testing policy in `CLAUDE.md` binds this section.
 
 | Risk or question | Mitigation or next step |
 |---|---|
-| A refresh token kept in browser storage can be stolen by XSS | Short access tokens, rotation with reuse detection, session checks on every request, staff sessions of 12 hours. If frontend and API later share one site, move the refresh token to an `HttpOnly` cookie. |
+| A refresh token kept in browser storage can be stolen by XSS | Rotation with reuse detection, session checks on every request (so a 1-day access token still dies at sign-out, block or deactivation), sessions of 1 day unless "Remember me" is ticked. If frontend and API later share one site, move the refresh token to an `HttpOnly` cookie. |
 | Resend needs a verified domain, and its free plan sends at most 100 emails a day | Until the domain is verified, only the account owner's address receives email. Over the cap, emails stay queued and go out the next day. |
 | Registration reveals that an email is in use | Rate-limited; revisit if abuse appears |
 | A real payment provider would settle through webhooks and must not be called inside a database transaction | The interface already carries idempotency keys and has `retrieve`. A real-provider unit adds a webhook route and moves the call outside the transaction. |

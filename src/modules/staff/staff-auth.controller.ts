@@ -22,8 +22,7 @@ import { RefreshTokensRequest } from '../auth/dto/refresh-tokens.request';
 import { SessionTokensResponse } from '../auth/dto/session-tokens.response';
 import { StaffPasswordResetRequest } from './dto/staff-password-reset.request';
 import { StaffPasswordSetupRequest } from './dto/staff-password-setup.request';
-import { StaffSessionResponse, sessionTokensResponseOf } from './dto/staff-session.response';
-import { StaffSignInRequest } from './dto/staff-sign-in.request';
+import { sessionTokensResponseOf } from './dto/staff-session.response';
 import { StaffAuthService } from './staff-auth.service';
 import { StaffOnboardingService } from './staff-onboarding.service';
 
@@ -35,26 +34,6 @@ export class StaffAuthController {
     private readonly onboarding: StaffOnboardingService,
   ) {}
 
-  @Post('sessions')
-  @Public()
-  @RateLimit('signInEmail', 'signInIp')
-  @NoIdempotencyStorage()
-  @ApiOperation({
-    summary: 'Staff sign-in',
-    description:
-      'Public: the staff sign-in page (`/admin/login`) calls it with an email and password, and gets a token pair plus who signed in.\n\n- A wrong password, an unknown email and an invited member who has not set a password all answer `INVALID_CREDENTIALS`; the answer never says which.\n- A deactivated member with the right password gets `ACCOUNT_DEACTIVATED`.\n- The access token lasts 15 minutes; the refresh token rotates on every refresh, and the session ends 12 hours after sign-in however often it is refreshed.\n- Limited to 5 attempts per minute per address and email, and 20 per minute per address (`RATE_LIMITED`).\n- Responses carry credentials, so `Idempotency-Key` is ignored; a repeated sign-in opens a second session.',
-  })
-  @ApiBody({ type: StaffSignInRequest })
-  @ApiCreatedResponse({
-    type: StaffSessionResponse,
-    description: 'Signed in',
-    headers: REQUEST_ID_RESPONSE_HEADER,
-  })
-  @ApiErrorResponses('VALIDATION_FAILED', 'INVALID_CREDENTIALS', 'ACCOUNT_DEACTIVATED')
-  async signIn(@Body() body: StaffSignInRequest): Promise<StaffSessionResponse> {
-    return StaffSessionResponse.from(await this.staffAuth.signIn(body));
-  }
-
   @Post('tokens')
   @Public()
   @NoRequestTransaction()
@@ -62,7 +41,7 @@ export class StaffAuthController {
   @ApiOperation({
     summary: 'Refresh the staff tokens',
     description:
-      'Public: exchange the refresh token for a new pair. Every refresh token works once; store the new pair in place of the old.\n\n- The same token again within 30 seconds of its use answers `REFRESH_CONFLICT` and revokes nothing: another tab or a retry already refreshed, so read the tokens it stored.\n- After 30 seconds, an already-used token is treated as stolen: the whole session is revoked (`SESSION_REVOKED`) and the member must sign in again.\n- `SESSION_EXPIRED` 12 hours after sign-in; `ACCOUNT_DEACTIVATED` once an admin deactivated the member; `UNAUTHENTICATED` for a token nobody issued.\n- Responses carry credentials, so `Idempotency-Key` is ignored.',
+      'Public: exchange the refresh token for a new pair. Every refresh token works once; store the new pair in place of the old.\n\n- The same token again within 30 seconds of its use answers `REFRESH_CONFLICT` and revokes nothing: another tab or a retry already refreshed, so read the tokens it stored.\n- After 30 seconds, an already-used token is treated as stolen: the whole session is revoked (`SESSION_REVOKED`) and the member must sign in again.\n- `SESSION_EXPIRED` once the session ends (1 day after sign-in, 30 days with "Remember me"); `ACCOUNT_DEACTIVATED` once an admin deactivated the member; `UNAUTHENTICATED` for a token nobody issued.\n- Responses carry credentials, so `Idempotency-Key` is ignored.',
   })
   @ApiBody({ type: RefreshTokensRequest })
   @ApiCreatedResponse({

@@ -150,7 +150,7 @@ describe('CustomerAuthService', () => {
         customerId: 7,
         sessionId: 70,
         accessToken: 'a.b.c',
-        accessTokenExpiresAt: new Date('2026-10-20T10:15:00Z'),
+        accessTokenExpiresAt: new Date('2026-10-21T10:00:00Z'),
         refreshToken: 'r'.repeat(43),
         refreshTokenExpiresAt: SESSION_ENDS,
       });
@@ -168,9 +168,17 @@ describe('CustomerAuthService', () => {
   });
 
   describe('signIn', () => {
-    const input = { email: 'layla@example.com', password: 'Cinema2026' };
+    const input = { email: 'layla@example.com', password: 'Cinema2026', rememberMe: true };
 
-    it('checks the password against the stored hash and opens a session', async () => {
+    it('opens a 1-day session without "Remember me"', async () => {
+      await service.signIn({ ...input, rememberMe: false });
+      expect(sessions.open).toHaveBeenCalledWith({
+        owner: { audience: 'customer', id: 7 },
+        lifetimeSeconds: 86_400,
+      });
+    });
+
+    it('checks the password against the stored hash and opens a 30-day session with "Remember me"', async () => {
       const result = await service.signIn(input);
       expect(customers.findLiveByEmail).toHaveBeenCalledWith('layla@example.com');
       expect(passwords.verify).toHaveBeenCalledWith('Cinema2026', HASH);

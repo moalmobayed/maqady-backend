@@ -28,7 +28,7 @@ import type {
 /**
  * Customer sign-up, sign-in, refresh and sign-out, email verification and password reset
  * (design §10, §11 "Public and customer routes"), on U2a's shared credentials with the customer
- * lifetimes: sessions of 30 days from sign-in, verification links of 24 hours, reset links of 1.
+ * lifetimes: sessions of 1 day from sign-in (30 with "Remember me", and after registering), verification links of 24 hours, reset links of 1.
  *
  * Every method but `refresh` joins the request transaction, so a refusal rolls back everything
  * it wrote, including a consumed link.
@@ -68,7 +68,7 @@ export class CustomerAuthService {
       });
       if (!row) throw new AppError('EMAIL_TAKEN');
       await this.queueVerification(row);
-      return { customer: toCustomer(row), tokens: await this.openSession(row.id) };
+      return { customer: toCustomer(row), tokens: await this.openSession(row.id, true) };
     });
   }
 
@@ -96,7 +96,10 @@ export class CustomerAuthService {
         this.clock.now(),
       );
       if (!signedIn) throw await this.signInRefusal(row);
-      return { customer: toCustomer(signedIn), tokens: await this.openSession(row.id) };
+      return {
+        customer: toCustomer(signedIn),
+        tokens: await this.openSession(row.id, input.rememberMe),
+      };
     });
   }
 
@@ -230,10 +233,12 @@ export class CustomerAuthService {
     });
   }
 
-  private async openSession(customerId: number): Promise<CustomerTokens> {
+  private async openSession(customerId: number, rememberMe: boolean): Promise<CustomerTokens> {
     const session = await this.sessions.open({
       owner: { audience: 'customer', id: customerId },
-      lifetimeSeconds: SESSION_LIFETIME_SECONDS.customer,
+      lifetimeSeconds: rememberMe
+        ? SESSION_LIFETIME_SECONDS.remembered
+        : SESSION_LIFETIME_SECONDS.unremembered,
     });
     return this.tokensFor(customerId, session.sessionId, session.refreshToken, session.expiresAt);
   }

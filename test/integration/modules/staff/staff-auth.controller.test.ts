@@ -9,7 +9,7 @@ import type { CreatedStaffMember, TestApp } from '../../../support/types';
 // these suites hash real passwords with scrypt, so they set their own.
 jest.setTimeout(60_000);
 
-const SIGN_IN = '/api/v1/admin/auth/sessions';
+const SIGN_IN = '/api/v1/auth/sessions';
 const REFRESH = '/api/v1/admin/auth/tokens';
 const SIGN_OUT = '/api/v1/admin/auth/sessions/current';
 const ME = '/api/v1/admin/me';
@@ -56,7 +56,7 @@ describe('Staff auth routes (integration)', () => {
       .where({ staff_user_id: staffUserId })
       .orderBy('id');
 
-  describe('POST /admin/auth/sessions (sign-in)', () => {
+  describe('POST /auth/sessions (staff sign-in)', () => {
     let member: CreatedStaffMember;
 
     beforeAll(async () => {
@@ -76,6 +76,8 @@ describe('Staff auth routes (integration)', () => {
         accessTokenExpiresAt: expect.stringMatching(CAIRO_INSTANT),
         refreshToken: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
         refreshTokenExpiresAt: expect.stringMatching(CAIRO_INSTANT),
+        kind: 'staff',
+        customer: null,
         staff: {
           id: member.id,
           fullName: 'Mona Adel',
@@ -86,7 +88,7 @@ describe('Staff auth routes (integration)', () => {
       expect(
         Date.parse(response.body.refreshTokenExpiresAt) -
           Date.parse(response.body.accessTokenExpiresAt),
-      ).toBe((12 * 60 - 15) * 60 * 1000);
+      ).toBe(0); // Without "Remember me", the session and its access token both last 1 day.
 
       const profile = await me(response.body.accessToken);
       expect(profile.status).toBe(200);
@@ -265,9 +267,9 @@ describe('Staff auth routes (integration)', () => {
       expect(await sessionRows(session.staffUserId)).toHaveLength(2);
     });
 
-    it('answers SESSION_EXPIRED 12 hours after sign-in, on refresh and on the next request', async () => {
+    it('answers SESSION_EXPIRED 1 day after a sign-in without "Remember me", on refresh and on the next request', async () => {
       const session = await staffSession(testApp, 'admin');
-      clock.advance({ hours: 11, minutes: 59 });
+      clock.advance({ hours: 23, minutes: 59 });
       const late = await refresh(session.refreshToken);
       expect(late.status).toBe(201);
 

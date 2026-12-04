@@ -89,7 +89,7 @@ describe('Access guards (integration)', () => {
     it('refuses an invalid or expired customer token instead of acting as a guest', async () => {
       expectError(await get('guest', 'abc'), 401, 'UNAUTHENTICATED');
       const token = customerToken();
-      clock.advance({ minutes: 16 });
+      clock.advance({ hours: 24, minutes: 1 });
       expectError(await get('guest', token), 401, 'UNAUTHENTICATED');
     });
 
@@ -112,9 +112,9 @@ describe('Access guards (integration)', () => {
       expectError(basic, 401, 'UNAUTHENTICATED');
     });
 
-    it('accepts a token until it expires by the Clock, 15 minutes after issue', async () => {
+    it('accepts a token until it expires by the Clock, 1 day after issue', async () => {
       const token = customerToken();
-      clock.advance({ minutes: 14, seconds: 59 });
+      clock.advance({ hours: 23, minutes: 59, seconds: 59 });
       expect((await get('customer', token)).status).toBe(200);
       clock.advance({ seconds: 2 });
       expectError(await get('customer', token), 401, 'UNAUTHENTICATED');
@@ -181,7 +181,7 @@ describe('Access guards (integration)', () => {
       expectError(await get('admin'), 401, 'UNAUTHENTICATED');
       expectError(await get('admin', customerToken()), 401, 'UNAUTHENTICATED');
       const token = adminToken();
-      clock.advance({ minutes: 15, seconds: 1 });
+      clock.advance({ hours: 24, seconds: 1 });
       expectError(await get('admin', token), 401, 'UNAUTHENTICATED');
     });
   });

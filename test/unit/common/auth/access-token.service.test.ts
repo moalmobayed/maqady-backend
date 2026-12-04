@@ -18,7 +18,7 @@ describe('AccessTokenService', () => {
 
   beforeEach(() => clock.set(new Date('2026-10-16T12:00:00Z')));
 
-  it('signs HS256 tokens with sub, aud, sid and a 15-minute lifetime from the Clock', () => {
+  it('signs HS256 tokens with sub, aud, sid and a 1-day lifetime from the Clock', () => {
     const token = tokens.sign({ audience: 'staff', subjectId: 3, sessionId: 30 });
     const decoded = decode(token, { complete: true });
     expect(decoded?.header).toMatchObject({ alg: 'HS256', typ: 'JWT' });
@@ -28,7 +28,7 @@ describe('AccessTokenService', () => {
       aud: 'staff',
       sid: '30',
       iat: issuedAt,
-      exp: issuedAt + 900,
+      exp: issuedAt + 86_400,
     });
   });
 
@@ -54,7 +54,7 @@ describe('AccessTokenService', () => {
 
   it('refuses a token once it expires by the Clock', () => {
     const token = tokens.sign({ audience: 'customer', subjectId: 7, sessionId: 70 });
-    clock.advance({ minutes: 14, seconds: 59 });
+    clock.advance({ hours: 23, minutes: 59, seconds: 59 });
     expect(tokens.verify(token, 'customer').subjectId).toBe(7);
     clock.advance({ seconds: 1 });
     expect(() => tokens.verify(token, 'customer')).toThrow(

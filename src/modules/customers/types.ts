@@ -77,10 +77,12 @@ export interface RegisterCustomerInput {
   readonly password: string;
 }
 
-/** `POST /auth/sessions`. */
+/** `POST /auth/sessions`, for a customer. */
 export interface CustomerSignInInput {
   readonly email: string;
   readonly password: string;
+  /** "Remember me": a 30-day session instead of 1 day. */
+  readonly rememberMe: boolean;
 }
 
 /** A token pair for a customer session. */

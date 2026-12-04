@@ -22,7 +22,7 @@ export function parseBootstrapAdminEnv(
   const fullName = env[BOOTSTRAP_ADMIN_VARIABLES.fullName]?.trim() ?? '';
   const password = env[BOOTSTRAP_ADMIN_VARIABLES.password] ?? '';
   const problems: string[] = [];
-  // The same check as the sign-in form's (`StaffSignInRequest`), so the admin can sign in.
+  // The same check as the sign-in form's (`SignInRequest`), so the admin can sign in.
   if (email.length > EMAIL_MAX_LENGTH || !isEmail(email)) {
     problems.push(
       `${BOOTSTRAP_ADMIN_VARIABLES.email} must be an email address of at most ${EMAIL_MAX_LENGTH} characters`,

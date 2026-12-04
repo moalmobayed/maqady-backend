@@ -16,7 +16,7 @@ import type { StaffMember, StaffSignInInput, StaffSignInResult, StaffTokens } fr
 
 /**
  * Staff sign-in, refresh and sign-out (design §10.2, §11 "Admin routes"), on the shared
- * `SessionService` with the staff lifetime of 12 hours.
+ * `SessionService`: a session lasts 1 day, or 30 days with "Remember me".
  */
 @Injectable()
 export class StaffAuthService {
@@ -62,7 +62,9 @@ export class StaffAuthService {
       }
       const session = await this.sessions.open({
         owner: { audience: 'staff', id: row.id },
-        lifetimeSeconds: SESSION_LIFETIME_SECONDS.staff,
+        lifetimeSeconds: input.rememberMe
+          ? SESSION_LIFETIME_SECONDS.remembered
+          : SESSION_LIFETIME_SECONDS.unremembered,
       });
       await this.audit.record({
         actor: { kind: 'staff', id: row.id },

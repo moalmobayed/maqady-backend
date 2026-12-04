@@ -7,7 +7,7 @@ export class SessionTokensResponse {
     nullable: false,
     example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl',
     description:
-      'Send as `Authorization: Bearer <accessToken>`. Valid 15 minutes; keep it in memory only.',
+      'Send as `Authorization: Bearer <accessToken>`. Valid 1 day; keep it out of reach of page scripts (memory or an httpOnly cookie).',
   })
   accessToken!: string;
 
@@ -35,7 +35,7 @@ export class SessionTokensResponse {
     nullable: false,
     example: '2026-10-21T07:30:00+03:00',
     description:
-      'When the session ends: 12 hours after sign-in for staff, 30 days for customers. Refreshing never extends it; sign in again after.',
+      'When the session ends: 30 days after sign-in with "Remember me" (or a registration), 1 day without. Refreshing never extends it; sign in again after.',
   })
   refreshTokenExpiresAt!: string;
 }

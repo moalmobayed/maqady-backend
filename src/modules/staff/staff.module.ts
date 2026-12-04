@@ -11,7 +11,8 @@ import { StaffRepository } from './staff.repository';
 import { StaffService } from './staff.service';
 
 /**
- * Staff accounts and staff access (design §10, §11 "Admin routes"): sign-in, refresh and
+ * Staff accounts and staff access (design §10, §11 "Admin routes"): sign-in (served by
+ * `SignInModule`'s `POST /auth/sessions`), refresh and
  * sign-out, `GET /admin/me`, the Staff screen's list, invites and changes, staff "Forgot
  * password" and the set-password page, the staff email templates, the staff principal resolver
  * and the first-admin bootstrap.
@@ -27,6 +28,6 @@ import { StaffService } from './staff.service';
     StaffPrincipalResolver,
     StaffBootstrapService,
   ],
-  exports: [StaffService, StaffBootstrapService],
+  exports: [StaffService, StaffBootstrapService, StaffAuthService],
 })
 export class StaffModule {}

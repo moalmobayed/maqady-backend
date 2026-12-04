@@ -41,7 +41,9 @@ export async function signInStaff(
   email: string,
   password: string,
 ): Promise<StaffSession> {
-  const { tokens } = await testApp.app.get(StaffAuthService).signIn({ email, password });
+  const { tokens } = await testApp.app
+    .get(StaffAuthService)
+    .signIn({ email, password, rememberMe: false });
   return {
     staffUserId: tokens.staffUserId,
     sessionId: tokens.sessionId,

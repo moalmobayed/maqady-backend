@@ -22,7 +22,6 @@ import { RefreshTokensRequest } from '../auth/dto/refresh-tokens.request';
 import { SessionTokensResponse } from '../auth/dto/session-tokens.response';
 import { CustomerAuthService } from './customer-auth.service';
 import { CustomerSessionResponse, customerTokensResponseOf } from './dto/customer-session.response';
-import { CustomerSignInRequest } from './dto/customer-sign-in.request';
 import { EmailVerificationRequest } from './dto/email-verification.request';
 import { ForgotPasswordRequest } from './dto/forgot-password.request';
 import { RegisterCustomerRequest } from './dto/register-customer.request';
@@ -42,7 +41,7 @@ export class CustomerAuthController {
   @NoIdempotencyStorage()
   @ApiOperation({
     summary: 'Create a customer account',
-    description: `Public: the Create account form (\`/register\`, standalone or in the booking flow). Creates the account, emails a verification link and signs the customer in, so the booking flow can claim its hold next.\n\n- An email that already has an account, in any letter case, is \`EMAIL_TAKEN\`.\n- The verification link opens \`/verify-email?token=\` and works for 24 hours. Verification blocks nothing.\n- The access token lasts 15 minutes; the session ends 30 days after sign-in however often it is refreshed.\n- Limited to 5 registrations per hour per address (\`RATE_LIMITED\`).\n- ${CREDENTIALS_NOT_STORED} A repeated registration answers \`EMAIL_TAKEN\`.`,
+    description: `Public: the Create account form (\`/register\`, standalone or in the booking flow). Creates the account, emails a verification link and signs the customer in, so the booking flow can claim its hold next.\n\n- An email that already has an account, in any letter case, is \`EMAIL_TAKEN\`.\n- The verification link opens \`/verify-email?token=\` and works for 24 hours. Verification blocks nothing.\n- The access token lasts 1 day; the session ends 30 days after sign-in however often it is refreshed.\n- Limited to 5 registrations per hour per address (\`RATE_LIMITED\`).\n- ${CREDENTIALS_NOT_STORED} A repeated registration answers \`EMAIL_TAKEN\`.`,
   })
   @ApiBody({ type: RegisterCustomerRequest })
   @ApiCreatedResponse({
@@ -53,25 +52,6 @@ export class CustomerAuthController {
   @ApiErrorResponses('VALIDATION_FAILED', 'EMAIL_TAKEN')
   async registerCustomer(@Body() body: RegisterCustomerRequest): Promise<CustomerSessionResponse> {
     return CustomerSessionResponse.from(await this.customerAuth.register(body));
-  }
-
-  @Post('sessions')
-  @Public()
-  @RateLimit('signInEmail', 'signInIp')
-  @NoIdempotencyStorage()
-  @ApiOperation({
-    summary: 'Customer sign-in',
-    description: `Public: the Sign in form (\`/login\`, standalone or in the booking flow). Returns a token pair and the customer.\n\n- A wrong password and an unknown email both answer \`INVALID_CREDENTIALS\`; the answer never says which.\n- A blocked customer with the right password gets \`ACCOUNT_BLOCKED\`: show the "Account blocked" screen.\n- The access token lasts 15 minutes; the refresh token rotates on every refresh, and the session ends 30 days after sign-in.\n- Limited to 5 attempts per minute per address and email, and 20 per minute per address (\`RATE_LIMITED\`, "too many attempts").\n- ${CREDENTIALS_NOT_STORED} A repeated sign-in opens a second session.`,
-  })
-  @ApiBody({ type: CustomerSignInRequest })
-  @ApiCreatedResponse({
-    type: CustomerSessionResponse,
-    description: 'Signed in',
-    headers: REQUEST_ID_RESPONSE_HEADER,
-  })
-  @ApiErrorResponses('VALIDATION_FAILED', 'INVALID_CREDENTIALS', 'ACCOUNT_BLOCKED')
-  async signInCustomer(@Body() body: CustomerSignInRequest): Promise<CustomerSessionResponse> {
-    return CustomerSessionResponse.from(await this.customerAuth.signIn(body));
   }
 
   @Post('tokens')
