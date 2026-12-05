@@ -797,6 +797,10 @@ The **Seed staging** workflow (`.github/workflows/seed-staging.yml`) runs it:
   next 7 cinema days; each run adds only the days that are missing and back-fills any new dataset
   value. Its `sales` step sells part of that day's showtimes at the box office, so the Overview's
   revenue history grows by one cinema day each morning (sales can't be made on past showtimes).
+  To give a fresh staging database a month of history at once, run
+  `scripts/backfill-staging-history.sql` in its Supabase SQL editor: it copies tomorrow's schedule
+  onto the 30 cinema days before today in the seed's halls and sells them at the box office
+  (generated rows, staging only; safe to run again).
   The run signs in as the admin in `SEED_ADMIN_EMAIL` with the `STAGING_ADMIN_PASSWORD` secret:
   change that secret whenever that admin's password changes, or the run fails with
   `401 INVALID_CREDENTIALS`. GitHub runs schedules only from the default branch's (`main`) copy of the workflow, and
