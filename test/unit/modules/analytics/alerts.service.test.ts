@@ -103,15 +103,17 @@ describe('AlertsService', () => {
       expect(hours.hoursFor).toHaveBeenCalledWith([3, 4, 3], '2026-10-10', '2026-10-16');
       expect(alerts.map((alert) => alert.key)).toEqual([
         'failed-payments:2026-10-10:2',
-        'low-sales:81',
-        'hall-gap:30:2026-10-12',
+        'low-sales:theater-3:2026-10-10',
+        'hall-gap:theater-3:2026-10-12',
       ]);
     });
 
     it('raises no failed-payments alert without failures and skips the hours without gaps', async () => {
       repository.failedOnlineChargeCount.mockResolvedValue(0);
       repository.hallGaps.mockResolvedValue([]);
-      expect((await service.current(NOW)).map((alert) => alert.key)).toEqual(['low-sales:81']);
+      expect((await service.current(NOW)).map((alert) => alert.key)).toEqual([
+        'low-sales:theater-3:2026-10-10',
+      ]);
       expect(hours.hoursFor).not.toHaveBeenCalled();
     });
   });
@@ -119,14 +121,14 @@ describe('AlertsService', () => {
   describe('forStaff', () => {
     it("lists every current alert with the caller's read state, unread first, without settling", async () => {
       repository.readsOf.mockResolvedValue([
-        { alert_key: 'low-sales:81', seen_at: new Date('2026-10-10T20:00:00Z') },
+        { alert_key: 'low-sales:theater-3:2026-10-10', seen_at: new Date('2026-10-10T20:00:00Z') },
       ]);
       const alerts = await service.forStaff(7, NOW);
       expect(settlement.settleAllDue).not.toHaveBeenCalled();
       expect(alerts.map((alert) => [alert.key, alert.read])).toEqual([
         ['failed-payments:2026-10-10:2', false],
-        ['hall-gap:30:2026-10-12', false],
-        ['low-sales:81', true],
+        ['hall-gap:theater-3:2026-10-12', false],
+        ['low-sales:theater-3:2026-10-10', true],
       ]);
     });
 
@@ -147,12 +149,12 @@ describe('AlertsService', () => {
       expect(calls[0]).toBe('settle');
       expect(repository.readsOf).toHaveBeenCalledWith(7, [
         'failed-payments:2026-10-10:2',
-        'low-sales:81',
-        'hall-gap:30:2026-10-12',
+        'low-sales:theater-3:2026-10-10',
+        'hall-gap:theater-3:2026-10-12',
       ]);
       expect(page.items.map((alert) => [alert.key, alert.read])).toEqual([
-        ['low-sales:81', false],
-        ['hall-gap:30:2026-10-12', false],
+        ['low-sales:theater-3:2026-10-10', false],
+        ['hall-gap:theater-3:2026-10-12', false],
         ['failed-payments:2026-10-10:2', true],
       ]);
       expect(page).toMatchObject({
@@ -168,11 +170,13 @@ describe('AlertsService', () => {
       const first = await service.page(7, { limit: 2 });
       expect(first.items.map((alert) => alert.key)).toEqual([
         'failed-payments:2026-10-10:2',
-        'low-sales:81',
+        'low-sales:theater-3:2026-10-10',
       ]);
-      expect(first.nextCursor).toBe(encodeCursor({ sortKey: 'low-sales:81', id: 2 }));
+      expect(first.nextCursor).toBe(
+        encodeCursor({ sortKey: 'low-sales:theater-3:2026-10-10', id: 2 }),
+      );
       const second = await service.page(7, { limit: 2, cursor: first.nextCursor! });
-      expect(second.items.map((alert) => alert.key)).toEqual(['hall-gap:30:2026-10-12']);
+      expect(second.items.map((alert) => alert.key)).toEqual(['hall-gap:theater-3:2026-10-12']);
       expect(second.nextCursor).toBeNull();
     });
 
@@ -190,13 +194,17 @@ describe('AlertsService', () => {
   describe('markRead', () => {
     it('marks every current key when none is given, tidies old reads, and never settles', async () => {
       repository.readsOf.mockResolvedValue([
-        { alert_key: 'low-sales:81', seen_at: NOW },
-        { alert_key: 'hall-gap:30:2026-10-12', seen_at: NOW },
+        { alert_key: 'low-sales:theater-3:2026-10-10', seen_at: NOW },
+        { alert_key: 'hall-gap:theater-3:2026-10-12', seen_at: NOW },
       ]);
       const result = await service.markRead(7, undefined);
       expect(repository.markSeen).toHaveBeenCalledWith(
         7,
-        ['failed-payments:2026-10-10:2', 'low-sales:81', 'hall-gap:30:2026-10-12'],
+        [
+          'failed-payments:2026-10-10:2',
+          'low-sales:theater-3:2026-10-10',
+          'hall-gap:theater-3:2026-10-12',
+        ],
         NOW,
       );
       expect(repository.deleteSeenBefore).toHaveBeenCalledWith(
@@ -209,12 +217,12 @@ describe('AlertsService', () => {
 
     it('marks only the given keys that are current, each once', async () => {
       await service.markRead(7, [
-        'low-sales:81',
-        'low-sales:81',
+        'low-sales:theater-3:2026-10-10',
+        'low-sales:theater-3:2026-10-10',
         'failed-payments:2026-10-10:1',
         'hall-gap:99:2026-10-12',
       ]);
-      expect(repository.markSeen).toHaveBeenCalledWith(7, ['low-sales:81'], NOW);
+      expect(repository.markSeen).toHaveBeenCalledWith(7, ['low-sales:theater-3:2026-10-10'], NOW);
     });
   });
 });

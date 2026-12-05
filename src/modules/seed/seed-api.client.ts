@@ -1,10 +1,13 @@
 import { randomUUID } from 'node:crypto';
+import { SEED_RATE_LIMIT_ATTEMPTS, SEED_RATE_LIMIT_WAIT_MS } from './seed.constants';
 import type { SeedApi, SeedApiFailure, SeedSignIn, SeedUpload, SeedWriteMethod } from './types';
 
 /**
  * The admin HTTP API of an in-process app, as `npm run seed` calls it with Node's `fetch`. Every
- * write carries a fresh `Idempotency-Key`, so strict routes accept it. A failed call throws an
- * error naming the method, the route, the status and the error code, never a response value.
+ * write carries a fresh `Idempotency-Key`, so strict routes accept it. A rate-limited call (`429`)
+ * is retried after its `Retry-After`, at least `SEED_RATE_LIMIT_WAIT_MS` times the attempt. A
+ * failed call throws an error naming the method, the route, the status and the error code, never
+ * a response value.
  */
 export class SeedApiClient implements SeedApi {
   private authorization: string | null = null;
@@ -55,15 +58,22 @@ export class SeedApiClient implements SeedApi {
     headers: Record<string, string>,
     body?: string | FormData,
   ): Promise<T> {
-    const response = await fetch(`${this.baseUrl}${path}`, {
-      method,
-      headers: {
-        ...headers,
-        ...(this.authorization === null ? {} : { Authorization: this.authorization }),
-      },
-      ...(body === undefined ? {} : { body }),
-    });
-    const text = await response.text();
+    let response: Response;
+    let text: string;
+    // A rate-limited call is sent again, with the same Idempotency-Key, after a wait.
+    for (let attempt = 1; ; attempt += 1) {
+      response = await fetch(`${this.baseUrl}${path}`, {
+        method,
+        headers: {
+          ...headers,
+          ...(this.authorization === null ? {} : { Authorization: this.authorization }),
+        },
+        ...(body === undefined ? {} : { body }),
+      });
+      text = await response.text();
+      if (response.status !== 429 || attempt >= SEED_RATE_LIMIT_ATTEMPTS) break;
+      await sleep(retryWaitMs(response.headers.get('Retry-After'), attempt));
+    }
     if (!response.ok) {
       const failure = failureOf(response.status, text);
       throw new Error(
@@ -82,4 +92,14 @@ function failureOf(status: number, text: string): SeedApiFailure {
   } catch {
     return { status, code: null };
   }
+}
+
+function retryWaitMs(retryAfter: string | null, attempt: number): number {
+  const seconds = Number(retryAfter);
+  const fromHeader = Number.isFinite(seconds) ? seconds * 1000 : 0;
+  return Math.max(fromHeader, SEED_RATE_LIMIT_WAIT_MS * attempt);
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }

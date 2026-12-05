@@ -1489,8 +1489,10 @@ generated contract (§19).
   beyond its amount (`over_refunded`).
 - **Alerts.** Computed on read, each with a stable key:
   - failed online payments today (`failed-payments:<date>:<count>`);
-  - showtimes later today under 35% sold (`low-sales:<showtimeId>`);
-  - active halls with no showtimes on a cinema day in the next 7 (`hall-gap:<hallId>:<date>`).
+  - showtimes later today under 35% sold, one alert per theater
+    (`low-sales:theater-<theaterId>:<date>`);
+  - active halls with no showtimes on a cinema day in the next 7, one alert per theater about its
+    first gap day, listing every gap day (`hall-gap:theater-<theaterId>:<date>`).
 
   The unread count is the number of current alert keys the staff member hasn't seen in
   `staff_alert_reads`. `POST /admin/alert-reads` marks the current keys seen. A new failed

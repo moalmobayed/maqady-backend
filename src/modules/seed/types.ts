@@ -351,6 +351,32 @@ export interface SeedTimelineShowtime {
   readonly startTime: string;
 }
 
+/** A showtime of the admin list, as the `sales` step reads it. */
+export interface SeedSalesShowtime {
+  readonly id: number;
+  readonly hall: { readonly id: number };
+  readonly seatCapacity: number;
+  readonly hasStarted: boolean;
+}
+
+/** A hall's layout, as the `sales` step reads it to name its seats. */
+export interface SeedHallLayout {
+  readonly seatsPerRow: number;
+  readonly rows: readonly { readonly label: string }[];
+  readonly seatMarks: readonly { readonly rowLabel: string; readonly seatNumber: number }[];
+}
+
+/** A showtime's taken seats, as the `sales` step reads them. */
+export interface SeedSeatSnapshot {
+  readonly availableCount: number;
+  readonly seats: readonly { readonly label: string }[];
+}
+
+/** A counter hold, as the `sales` step reads it. */
+export interface SeedCounterHold {
+  readonly reference: string;
+}
+
 /** One date of the dry run's answer, as the seed reads it. */
 export interface SeedDateCheck {
   readonly cinemaDate: CalendarDate;

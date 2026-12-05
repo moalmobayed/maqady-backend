@@ -66,3 +66,18 @@ export const SEED_BACKFILL_FACILITIES: readonly string[] = ['prayer_room'];
 
 /** The seed schedules showtimes on today's cinema date and the 6 after. */
 export const SEED_SHOWTIME_DAYS = 7;
+
+/**
+ * The `sales` step sells at most this many of each theater's showtimes today, spread over the day,
+ * each to a share between these percentages. A staff member has one counter hold at a time, so
+ * sales go one after another; the cap keeps a remote run within minutes.
+ */
+export const SEED_SALES_SHOWTIMES_PER_THEATER = 8;
+export const SEED_SALES_PERCENT = { min: 40, max: 85 } as const;
+
+/** One sale in this many is paid on the card terminal; the others in cash. */
+export const SEED_CARD_TERMINAL_EVERY = 3;
+
+/** A rate-limited (`429`) seed call is retried this many times, waiting this long at least. */
+export const SEED_RATE_LIMIT_ATTEMPTS = 8;
+export const SEED_RATE_LIMIT_WAIT_MS = 5_000;

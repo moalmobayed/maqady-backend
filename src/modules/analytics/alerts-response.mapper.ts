@@ -8,8 +8,9 @@ import {
   FailedPaymentsAlertResponse,
   HallGapAlertResponse,
   LowSalesAlertResponse,
+  LowSalesShowtimeResponse,
 } from './dto/admin-alert.response';
-import type { AlertPage, AlertReadResult, NamedRef, StaffAlert } from './types';
+import type { AlertPage, AlertReadResult, LowSalesShowtime, NamedRef, StaffAlert } from './types';
 
 /** Response DTOs of the bell (U17): times in Cairo ISO. */
 @Injectable()
@@ -43,14 +44,10 @@ export class AlertsResponseMapper {
         alert.lowSales === null
           ? null
           : Object.assign(new LowSalesAlertResponse(), {
-              showtimeId: alert.lowSales.showtimeId,
-              startsAt: formatCairoIso(alert.lowSales.startsAt),
-              movie: toNamedRef(alert.lowSales.movie),
+              ...toLowSalesShowtime(alert.lowSales),
               theater: toNamedRef(alert.lowSales.theater),
-              hall: toNamedRef(alert.lowSales.hall),
-              ticketsSold: alert.lowSales.ticketsSold,
-              seatCapacity: alert.lowSales.seatCapacity,
-              soldShare: alert.lowSales.soldShare,
+              showtimeCount: alert.lowSales.showtimeCount,
+              showtimes: alert.lowSales.showtimes.map(toLowSalesShowtime),
             }),
       hallGap:
         alert.hallGap === null
@@ -58,6 +55,9 @@ export class AlertsResponseMapper {
           : Object.assign(new HallGapAlertResponse(), {
               hall: toNamedRef(alert.hallGap.hall),
               theater: toNamedRef(alert.hallGap.theater),
+              hallCount: alert.hallGap.hallCount,
+              halls: alert.hallGap.halls.map(toNamedRef),
+              dates: [...alert.hallGap.dates],
             }),
     });
   }
@@ -73,4 +73,16 @@ export class AlertsResponseMapper {
 
 function toNamedRef(ref: NamedRef): NamedRefResponse {
   return Object.assign(new NamedRefResponse(), { id: ref.id, name: ref.name });
+}
+
+function toLowSalesShowtime(showtime: LowSalesShowtime): LowSalesShowtimeResponse {
+  return Object.assign(new LowSalesShowtimeResponse(), {
+    showtimeId: showtime.showtimeId,
+    startsAt: formatCairoIso(showtime.startsAt),
+    movie: toNamedRef(showtime.movie),
+    hall: toNamedRef(showtime.hall),
+    ticketsSold: showtime.ticketsSold,
+    seatCapacity: showtime.seatCapacity,
+    soldShare: showtime.soldShare,
+  });
 }

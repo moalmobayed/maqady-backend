@@ -122,7 +122,7 @@ but never prints its value. `.env` is for local runs only; real environment vari
 | `npm run contract` | Writes `contracts/openapi.yaml` from the code, with no database and no listener |
 | `npm run admin:create` | Migrates, then creates the first active admin from `BOOTSTRAP_ADMIN_*` unless an active admin exists. Safe to repeat; never prints the email or password |
 | `npm run media:orphans` | Lists stored image files that no `images` row points to (older than an hour); `npm run media:orphans -- --delete` removes them. It only tidies up |
-| `npm run seed` | Fills a development database with Cairo and Giza theaters, halls, people, movies and a week of showtimes through the real admin API (see "Development seed"). Refuses production. Safe to repeat |
+| `npm run seed` | Fills a development database with Cairo and Giza theaters, halls, people, movies and a week of showtimes and today's box office sales through the real admin API (see "Development seed"). Refuses production. Safe to repeat |
 | `npm run db:local` | Starts a local PostgreSQL 16 cluster and creates `maqady_dev` and `maqady_test` |
 
 ## Development seed
@@ -149,7 +149,10 @@ pages and the admin dashboard.
   credits; 5 of them in the home carousel;
   showtimes over the 7 cinema days from today in each published theater's hall (13:30, 16:15, 19:00
   and 21:45, plus an after-midnight slot at Downtown and New Cairo on their late Thursday and Friday
-  nights), so the ticker, the movie and theater showtime lists and the show-date filter have data.
+  nights), so the ticker, the movie and theater showtime lists and the show-date filter have data;
+  and box office sales (walk-in, cash or card terminal) on up to 8 of each theater's showtimes
+  today, spread over the day and sold 40–85% full, so the admin Overview has revenue, tickets and
+  occupancy (the `sales` step; a showtime that already has a taken seat is left alone).
   Names, phones and emails are invented; release dates are relative to the day you run it. Pictures
   are generated placeholders that go through the real image pipeline into `LOCAL_STORAGE_DIR`; the
   videos are Blender Foundation open movies on YouTube, so the embeds play.
@@ -792,7 +795,11 @@ The **Seed staging** workflow (`.github/workflows/seed-staging.yml`) runs it:
   turns at 06:00) with `SEED_DATASET=egypt-2026`. The seed schedules the server's cinema date and
   the 6 after, so staging's showtime lists, movie matrix and show-date counts always cover the
   next 7 cinema days; each run adds only the days that are missing and back-fills any new dataset
-  value. GitHub runs schedules only from the default branch's (`main`) copy of the workflow, and
+  value. Its `sales` step sells part of that day's showtimes at the box office, so the Overview's
+  revenue history grows by one cinema day each morning (sales can't be made on past showtimes).
+  The run signs in as the admin in `SEED_ADMIN_EMAIL` with the `STAGING_ADMIN_PASSWORD` secret:
+  change that secret whenever that admin's password changes, or the run fails with
+  `401 INVALID_CREDENTIALS`. GitHub runs schedules only from the default branch's (`main`) copy of the workflow, and
   checks out that branch's seed code and dataset; it pauses them after 60 days without a commit
   to the repository. The demo's showtimes are not refreshed by it: they cover the 7 days after a
   manual demo run;

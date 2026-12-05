@@ -9,6 +9,7 @@ import {
   SEED_SHOWTIME_DAYS,
 } from './seed.constants';
 import { downloadedImage, placeholderImage } from './seed-images';
+import { seedSales } from './seed-sales';
 import type {
   SeedAdminMovie,
   SeedFeaturedRow,
@@ -42,7 +43,8 @@ import type {
  * without duplicating anything. Every step reads `context.dataset`. `halls` gives each theater
  * to publish its active halls (the `active_hall` publish requirement, U5) before
  * `publish-theaters`; `showtimes` (U8b) schedules
- * the next 7 cinema days last, once the movies are Now showing.
+ * the next 7 cinema days once the movies are Now showing, and `sales` sells today's showtimes at
+ * the box office last, so the dashboard has revenue.
  */
 export const SEED_STEPS: readonly SeedStep[] = [
   { name: 'theaters', run: seedTheaters },
@@ -52,6 +54,7 @@ export const SEED_STEPS: readonly SeedStep[] = [
   { name: 'movies', run: seedMovies },
   { name: 'featured', run: seedFeatured },
   { name: 'showtimes', run: seedShowtimes },
+  { name: 'sales', run: seedSales },
 ];
 
 /** Every row of an admin list, page by page; `path` may carry its own filters. */

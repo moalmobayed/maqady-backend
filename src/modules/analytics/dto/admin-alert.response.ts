@@ -17,9 +17,9 @@ export class FailedPaymentsAlertResponse {
   count!: number;
 }
 
-/** `low-sales`: a showtime later today under 35% sold. */
-@ApiSchema({ name: 'LowSalesAlert' })
-export class LowSalesAlertResponse {
+/** One showtime later today under 35% sold. */
+@ApiSchema({ name: 'LowSalesShowtime' })
+export class LowSalesShowtimeResponse {
   @ApiProperty({
     type: 'integer',
     nullable: false,
@@ -43,9 +43,6 @@ export class LowSalesAlertResponse {
     description: 'The movie: id and title (`name`).',
   })
   movie!: NamedRefResponse;
-
-  @ApiProperty({ type: () => NamedRefResponse, nullable: false, description: 'The theater.' })
-  theater!: NamedRefResponse;
 
   @ApiProperty({ type: () => NamedRefResponse, nullable: false, description: 'The hall.' })
   hall!: NamedRefResponse;
@@ -79,15 +76,73 @@ export class LowSalesAlertResponse {
   soldShare!: number;
 }
 
-/** `hall-gap`: an active hall with no showtime on an open cinema day of the next 7. */
+/**
+ * `low-sales`: one theater's showtimes later today under 35% sold. The single-showtime fields
+ * describe the soonest of them.
+ */
+@ApiSchema({ name: 'LowSalesAlert' })
+export class LowSalesAlertResponse extends LowSalesShowtimeResponse {
+  @ApiProperty({ type: () => NamedRefResponse, nullable: false, description: 'The theater.' })
+  theater!: NamedRefResponse;
+
+  @ApiProperty({
+    type: 'integer',
+    nullable: false,
+    minimum: 1,
+    example: 4,
+    description: "How many of the theater's showtimes later today are under 35% sold.",
+  })
+  showtimeCount!: number;
+
+  @ApiProperty({
+    type: () => LowSalesShowtimeResponse,
+    isArray: true,
+    nullable: false,
+    description: 'Every one of them, soonest first.',
+  })
+  showtimes!: LowSalesShowtimeResponse[];
+}
+
+/**
+ * `hall-gap`: one theater's active halls with no showtime on its first open cinema day with a gap
+ * among the next 7 (the alert's `cinemaDate`).
+ */
 @ApiSchema({ name: 'HallGapAlert' })
 export class HallGapAlertResponse {
   @ApiProperty({
     type: () => NamedRefResponse,
     nullable: false,
-    description: 'The hall with nothing scheduled.',
+    description: 'The first of `halls`, by name.',
   })
   hall!: NamedRefResponse;
+
+  @ApiProperty({
+    type: 'integer',
+    nullable: false,
+    minimum: 1,
+    example: 3,
+    description: "How many halls have nothing scheduled on the alert's `cinemaDate`.",
+  })
+  hallCount!: number;
+
+  @ApiProperty({
+    type: () => NamedRefResponse,
+    isArray: true,
+    nullable: false,
+    description: "The halls with nothing scheduled on the alert's `cinemaDate`, by name.",
+  })
+  halls!: NamedRefResponse[];
+
+  @ApiProperty({
+    type: String,
+    format: 'date',
+    isArray: true,
+    nullable: false,
+    example: ['2026-10-17', '2026-10-18'],
+    description:
+      "Every cinema day of the next 7 on which one of the theater's halls has a gap, the alert's `cinemaDate` first.",
+  })
+  dates!: string[];
 
   @ApiProperty({
     type: () => NamedRefResponse,
@@ -108,7 +163,7 @@ export class AdminAlertResponse {
     pattern: '^[a-z0-9:-]{1,200}$',
     example: 'failed-payments:2026-10-16:6',
     description:
-      'The stable key: `failed-payments:<cinemaDate>:<count>`, `low-sales:<showtimeId>` or `hall-gap:<hallId>:<cinemaDate>`. The same condition always has the same key, so it is listed once and stays read once read; a new failed payment changes the count in the key, so that alert is unread again. Send it to `POST /admin/alert-reads`.',
+      'The stable key: `failed-payments:<cinemaDate>:<count>`, `low-sales:theater-<theaterId>:<cinemaDate>` or `hall-gap:theater-<theaterId>:<cinemaDate>`. The same condition always has the same key, so it is listed once and stays read once read; a new failed payment changes the count in the key, so that alert is unread again. Send it to `POST /admin/alert-reads`.',
   })
   key!: string;
 

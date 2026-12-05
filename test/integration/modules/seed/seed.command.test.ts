@@ -35,6 +35,8 @@ const COUNTED_TABLES = [
   'movie_credits',
   'images',
   'showtimes',
+  'bookings',
+  'payments',
 ] as const;
 
 /**
@@ -95,6 +97,8 @@ describe('npm run seed', () => {
       // 4 slots × 5 theaters × 7 days, 2 after-midnight slots on Thursday and Friday, and 2
       // slots in the Hall 2 of Zamalek and of New Cairo × 7 days (#29).
       'showtimes: 172 created, 0 already there',
+      // Today's showtimes of the 5 published theaters (at most 8 each), sold at the box office.
+      'sales: 26 created, 0 already there',
       `Done. Sign in to the dashboard as ${SEED_ADMIN_EMAIL}.`,
     ]);
     const afterFirst = await counts();
@@ -107,6 +111,29 @@ describe('npm run seed', () => {
       movie_videos: 24,
       showtimes: 172,
     });
+    // The sales are Confirmed bookings, each paid once at the counter, on today's cinema date.
+    const sold = await testApp
+      .knex('bookings as b')
+      .join('showtimes as s', 's.id', 'b.showtime_id')
+      .join('payments as p', 'p.booking_id', 'b.id')
+      .select('b.status', 's.cinema_date', 'p.method', 'p.status as payment_status')
+      .groupBy('b.status', 's.cinema_date', 'p.method', 'p.status')
+      .count<{ status: string; count: number }[]>({ count: 'b.id' });
+    expect(afterFirst.bookings).toBeGreaterThan(26);
+    expect(afterFirst.payments).toBe(afterFirst.bookings);
+    expect(
+      new Set(
+        sold.map((row) =>
+          JSON.stringify([
+            row.status,
+            (row as unknown as { payment_status: string }).payment_status,
+          ]),
+        ),
+      ),
+    ).toEqual(new Set([JSON.stringify(['confirmed', 'succeeded'])]));
+    expect(new Set(sold.map((row) => (row as unknown as { method: string }).method))).toEqual(
+      new Set(['cash', 'card_terminal']),
+    );
     // Covers, gallery photos (3 per published theater, #29), people photos, posters and stills,
     // all through the pipeline.
     expect(afterFirst.images).toBe(6 + 15 + 18 + 12 + 20);
@@ -123,6 +150,7 @@ describe('npm run seed', () => {
       'movies: 0 created, 12 already there',
       'featured: 0 created, 5 already there',
       'showtimes: 0 created, 172 already there',
+      'sales: 0 created, 26 already there',
       `Done. Sign in to the dashboard as ${SEED_ADMIN_EMAIL}.`,
     ]);
     expect(await counts()).toEqual(afterFirst);
@@ -149,6 +177,7 @@ describe('npm run seed', () => {
       'movies: 0 created, 12 already there',
       'featured: 0 created, 5 already there',
       'showtimes: 0 created, 172 already there',
+      'sales: 0 created, 26 already there',
       'Done.',
     ]);
     expect(await counts()).toEqual(before);

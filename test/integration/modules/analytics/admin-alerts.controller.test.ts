@@ -34,8 +34,15 @@ interface Alert {
     ticketsSold: number;
     seatCapacity: number;
     soldShare: number;
+    showtimeCount: number;
+    showtimes: { showtimeId: number }[];
   } | null;
-  hallGap: { hall: { id: number }; theater: { id: number } } | null;
+  hallGap: {
+    hall: { id: number };
+    theater: { id: number };
+    hallCount: number;
+    dates: string[];
+  } | null;
 }
 
 const keysOf = (response: Response): string[] =>
@@ -49,8 +56,9 @@ function expectError(response: Response, status: number, code: string): void {
  * The bell (design §13.3 "Alerts"; PRD A1 "Needs attention", "Notifications panel"). Real app and
  * Postgres; only Resend is replaced. One published theater, open 12:00–01:00 every day but closed
  * on Tuesday 13 October (a special date), with one active hall (31 seats) and a draft hall;
- * showtimes today at 19:30 and 22:00. So the hall-gap alerts are the active hall on the 11th,
- * 12th, 14th, 15th and 16th: never the draft hall, never the closed day, never today.
+ * showtimes today at 19:30 and 22:00. Alerts are grouped by theater: one low-sales alert for both
+ * showtimes, and one hall-gap alert about the active hall's first gap day (the 11th) listing every
+ * gap day (11th, 12th, 14th, 15th, 16th): never the draft hall, never the closed day, never today.
  */
 describe('Admin alerts (integration)', () => {
   let testApp: TestApp;
@@ -121,24 +129,24 @@ describe('Admin alerts (integration)', () => {
     await testApp.close();
   });
 
-  /** The active hall's gaps: every open day of the 7 but today (it has showtimes) and the 13th. */
-  const gapKeys = (): string[] =>
-    ['11', '12', '14', '15', '16'].map((day) => `hall-gap:${first.hallId}:2026-10-${day}`);
+  /** The theater's low-sales alert of today, for both showtimes while they are under 35%. */
+  const lowKey = (): string => `low-sales:theater-${first.theaterId}:2026-10-10`;
+  /** The theater's hall-gap alert, about its first gap day. */
+  const gapKey = (): string => `hall-gap:theater-${first.theaterId}:2026-10-11`;
+  /** The active hall's gap days: every open day of the 7 but today (it has showtimes) and the 13th. */
+  const GAP_DATES = ['2026-10-11', '2026-10-12', '2026-10-14', '2026-10-15', '2026-10-16'];
+  const alertOf = (response: Response, key: string): Alert | undefined =>
+    (response.body.items as Alert[]).find((alert) => alert.key === key);
 
   it('raises each condition once, with its stable key, the same for every staff member', async () => {
     await failedPayment('sim_card_declined');
     await failedPayment('sim_wallet_cancelled');
     const page = await bell(admin);
-    const expected = [
-      'failed-payments:2026-10-10:2',
-      `low-sales:${first.showtimeId}`,
-      `low-sales:${secondId}`,
-      ...gapKeys(),
-    ];
+    const expected = ['failed-payments:2026-10-10:2', lowKey(), gapKey()];
     expect(keysOf(page)).toEqual(expected);
     expect({ total: page.body.total, unread: page.body.unreadCount }).toEqual({
-      total: 8,
-      unread: 8,
+      total: 3,
+      unread: 3,
     });
     expect(page.body.cinemaDate).toBe('2026-10-10');
     const [failed, low] = page.body.items as Alert[];
@@ -154,12 +162,29 @@ describe('Admin alerts (integration)', () => {
     });
     expect(low).toMatchObject({
       kind: 'low_sales',
-      lowSales: { showtimeId: first.showtimeId, ticketsSold: 0, seatCapacity: 31, soldShare: 0 },
+      title: expect.stringMatching(/^2 showtimes later today at .+ are under 35% sold$/),
+      lowSales: {
+        showtimeId: first.showtimeId,
+        ticketsSold: 0,
+        seatCapacity: 31,
+        soldShare: 0,
+        showtimeCount: 2,
+        showtimes: [
+          expect.objectContaining({ showtimeId: first.showtimeId }),
+          expect.objectContaining({ showtimeId: secondId }),
+        ],
+      },
     });
-    expect((page.body.items as Alert[])[3]).toMatchObject({
+    expect((page.body.items as Alert[])[2]).toMatchObject({
       kind: 'hall_gap',
       cinemaDate: '2026-10-11',
-      hallGap: { hall: { id: first.hallId }, theater: { id: first.theaterId } },
+      title: expect.stringMatching(/ has no showtimes on 2026-10-11 \(and 4 more days\)$/),
+      hallGap: {
+        hall: { id: first.hallId },
+        theater: { id: first.theaterId },
+        hallCount: 1,
+        dates: GAP_DATES,
+      },
     });
 
     // Asking again, or as the other staff member, names the same alerts the same way.
@@ -170,28 +195,25 @@ describe('Admin alerts (integration)', () => {
   it('keeps read state per staff member, and the unread count follows it', async () => {
     await failedPayment('sim_card_declined');
     const before = await bell(admin);
-    expect(before.body.unreadCount).toBe(8);
+    expect(before.body.unreadCount).toBe(3);
 
     const marked = await markAlertsRead(testApp, admin.authorization, {
-      keys: ['failed-payments:2026-10-10:1', `low-sales:${first.showtimeId}`],
+      keys: ['failed-payments:2026-10-10:1', lowKey()],
     });
     expect(marked.status).toBe(200);
-    expect(marked.body).toEqual({ markedCount: 2, unreadCount: 6, total: 8 });
+    expect(marked.body).toEqual({ markedCount: 2, unreadCount: 1, total: 3 });
 
     const after = await bell(admin);
-    expect(after.body.unreadCount).toBe(6);
+    expect(after.body.unreadCount).toBe(1);
     // Unread first: the two read alerts move to the end, in their own order.
-    expect(keysOf(after).slice(-2)).toEqual([
-      'failed-payments:2026-10-10:1',
-      `low-sales:${first.showtimeId}`,
-    ]);
+    expect(keysOf(after).slice(-2)).toEqual(['failed-payments:2026-10-10:1', lowKey()]);
     const read = (after.body.items as Alert[]).find(
       (alert) => alert.key === 'failed-payments:2026-10-10:1',
     );
     expect(read).toMatchObject({ read: true, readAt: '2026-10-10T10:00:00+03:00' });
 
     // The box office member's badge is their own.
-    expect((await bell(boxOffice)).body.unreadCount).toBe(8);
+    expect((await bell(boxOffice)).body.unreadCount).toBe(3);
 
     // Marking again changes nothing and keeps the first time.
     clock.set(new Date('2026-10-10T10:05:00+03:00'));
@@ -199,7 +221,7 @@ describe('Admin alerts (integration)', () => {
     const again = await markAlertsRead(testApp, admin.authorization, {
       keys: ['failed-payments:2026-10-10:1'],
     });
-    expect(again.body).toEqual({ markedCount: 0, unreadCount: 6, total: 8 });
+    expect(again.body).toEqual({ markedCount: 0, unreadCount: 1, total: 3 });
     const rows = await testApp
       .knex('staff_alert_reads')
       .select('alert_key', 'seen_at')
@@ -207,7 +229,7 @@ describe('Admin alerts (integration)', () => {
       .orderBy('alert_key');
     expect(rows.map((row: { alert_key: string }) => row.alert_key)).toEqual([
       'failed-payments:2026-10-10:1',
-      `low-sales:${first.showtimeId}`,
+      lowKey(),
     ]);
     expect((rows[0] as { seen_at: Date }).seen_at.toISOString()).toBe('2026-10-10T07:00:00.000Z');
   });
@@ -215,9 +237,9 @@ describe('Admin alerts (integration)', () => {
   it('shows a failed-payments alert unread again when another payment fails', async () => {
     await failedPayment('sim_card_declined');
     expect((await markAlertsRead(testApp, admin.authorization)).body).toEqual({
-      markedCount: 8,
+      markedCount: 3,
       unreadCount: 0,
-      total: 8,
+      total: 3,
     });
     expect((await bell(admin)).body.unreadCount).toBe(0);
 
@@ -238,7 +260,7 @@ describe('Admin alerts (integration)', () => {
           keys: ['failed-payments:2026-10-10:1'],
         })
       ).body,
-    ).toEqual({ markedCount: 0, unreadCount: 1, total: 8 });
+    ).toEqual({ markedCount: 0, unreadCount: 1, total: 3 });
   });
 
   it("marks only the panel's keys when sent, every current alert when omitted", async () => {
@@ -248,7 +270,7 @@ describe('Admin alerts (integration)', () => {
     await failedPayment('sim_card_declined');
 
     const shown = await markAlertsRead(testApp, admin.authorization, { keys: panel });
-    expect(shown.body).toEqual({ markedCount: 7, unreadCount: 1, total: 8 });
+    expect(shown.body).toEqual({ markedCount: 2, unreadCount: 1, total: 3 });
     expect((await bell(admin)).body.items[0]).toMatchObject({
       key: 'failed-payments:2026-10-10:2',
       read: false,
@@ -256,7 +278,7 @@ describe('Admin alerts (integration)', () => {
 
     // "Mark all as read" marks what is current now, the unseen key included.
     const all = await markAlertsRead(testApp, admin.authorization);
-    expect(all.body).toEqual({ markedCount: 1, unreadCount: 0, total: 8 });
+    expect(all.body).toEqual({ markedCount: 1, unreadCount: 0, total: 3 });
   });
 
   it('drops a low-sales alert once 35% is sold or the show starts, and a gap once filled', async () => {
@@ -274,48 +296,54 @@ describe('Admin alerts (integration)', () => {
     await counterSale(testApp, admin.authorization, first.showtimeId, ['C1', 'C2']);
     const ten = await bell(admin);
     expect((ten.body.items as Alert[])[0]).toMatchObject({
-      key: `low-sales:${first.showtimeId}`,
-      lowSales: { ticketsSold: 10, soldShare: 0.3226 },
-      title: expect.stringMatching(/ 19:30 in .+ is 32% sold$/),
+      key: lowKey(),
+      lowSales: { showtimeId: first.showtimeId, ticketsSold: 10, soldShare: 0.3226 },
     });
     await counterSale(testApp, admin.authorization, first.showtimeId, ['C3']);
-    expect(keysOf(await bell(admin))).not.toContain(`low-sales:${first.showtimeId}`);
+    // 11 sold: only the 22:00 show is left in the theater's alert.
+    const eleven = alertOf(await bell(admin), lowKey());
+    expect(eleven).toMatchObject({
+      title: expect.stringMatching(/ 22:00 in .+ is 0% sold$/),
+      lowSales: { showtimeId: secondId, showtimeCount: 1 },
+    });
 
     clock.set(AFTER_FIRST_SHOW);
     await signInAgain();
     const started = await bell(admin);
-    expect(keysOf(started).filter((key) => key.startsWith('low-sales'))).toEqual([
-      `low-sales:${secondId}`,
+    expect(keysOf(started).filter((key) => key.startsWith('low-sales'))).toEqual([lowKey()]);
+    expect(alertOf(started, lowKey())!.lowSales!.showtimes).toEqual([
+      expect.objectContaining({ showtimeId: secondId }),
     ]);
 
     const filler = await scheduleShowtime(testApp, admin, first, '2026-10-12', '19:30');
-    expect(keysOf(await bell(admin))).not.toContain(`hall-gap:${first.hallId}:2026-10-12`);
+    expect(alertOf(await bell(admin), gapKey())!.hallGap!.dates).not.toContain('2026-10-12');
 
     // A cancelled showtime fills nothing: the gap is back (and the other tests keep their gaps).
     await cancelShowtime(testApp, admin, filler.id);
-    expect(keysOf(await bell(admin))).toContain(`hall-gap:${first.hallId}:2026-10-12`);
+    expect(alertOf(await bell(admin), gapKey())!.hallGap!.dates).toEqual(GAP_DATES);
   });
 
   it('pages over the current alerts with the counts of the whole list', async () => {
-    await markAlertsRead(testApp, boxOffice.authorization, { keys: [gapKeys()[0]!] });
+    await markAlertsRead(testApp, boxOffice.authorization, { keys: [gapKey()] });
     const all = keysOf(await bell(boxOffice));
     const seen: string[] = [];
     let cursor: string | null = null;
     do {
       const page: Response = await listAlerts(testApp, boxOffice.authorization, {
-        limit: 3,
+        limit: 1,
         ...(cursor === null ? {} : { cursor }),
       });
       expect(page.status).toBe(200);
       expect({ total: page.body.total, unread: page.body.unreadCount }).toEqual({
-        total: 7,
-        unread: 6,
+        total: 2,
+        unread: 1,
       });
       seen.push(...keysOf(page));
       cursor = page.body.nextCursor as string | null;
     } while (cursor !== null);
     expect(seen).toEqual(all);
-    expect(all[all.length - 1]).toBe(gapKeys()[0]);
+    expect(all).toHaveLength(2);
+    expect(all[all.length - 1]).toBe(gapKey());
   });
 
   it('tidies away reads older than 30 days when marking', async () => {
@@ -324,12 +352,12 @@ describe('Admin alerts (integration)', () => {
       alert_key: 'hall-gap:1:2026-09-01',
       seen_at: new Date('2026-09-01T10:00:00+03:00'),
     });
-    await markAlertsRead(testApp, admin.authorization, { keys: [gapKeys()[1]!] });
+    await markAlertsRead(testApp, admin.authorization, { keys: [gapKey()] });
     const keys = await testApp
       .knex('staff_alert_reads')
       .where({ staff_user_id: admin.staffUserId })
       .pluck('alert_key');
-    expect(keys).toEqual([gapKeys()[1]]);
+    expect(keys).toEqual([gapKey()]);
   });
 
   it('refuses malformed keys and pages', async () => {

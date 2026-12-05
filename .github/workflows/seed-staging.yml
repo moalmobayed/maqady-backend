@@ -35,7 +35,8 @@ concurrency:
 jobs:
   seed:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The sales step sells one counter hold at a time (one live hold per staff member).
+    timeout-minutes: 60
     env:
       SEED_API_URL: ${{ inputs.api_url || 'https://maqady-backend.vercel.app/api/v1' }}
       SEED_ADMIN_EMAIL: admin.maqady@gmail.com

@@ -28489,8 +28489,8 @@ paths:
         Staff (box office or admin): the Notifications panel and the bell's badge (`unreadCount`). Alerts are computed now from the stored facts, after settling due slow payments; none is raised by a timer, so a condition that no longer holds is simply not listed.
 
         - `failed_payments`: online payments (card, wallet) declined or closed at the wallet on today's cinema day, one alert with the count. Key `failed-payments:<cinemaDate>:<count>`: another failure makes a new key, unread again.
-        - `low_sales`: each showtime later today (not started yet) under 35% sold (Confirmed seats ÷ seats). Key `low-sales:<showtimeId>`.
-        - `hall_gap`: each active hall of an active theater with no scheduled showtime on a cinema day of the next 7 (today included) when the theater is open. Key `hall-gap:<hallId>:<cinemaDate>`.
+        - `low_sales`: one per theater, for its showtimes later today (not started yet) under 35% sold (Confirmed seats ÷ seats); `lowSales.showtimes` lists them soonest first, and the single-showtime fields are the soonest. Key `low-sales:theater-<theaterId>:<cinemaDate>`.
+        - `hall_gap`: one per theater, for its active halls with no scheduled showtime on a cinema day of the next 7 (today included) when the theater is open. The alert is about the theater's first such day (`cinemaDate`, `hallGap.halls`); `hallGap.dates` lists every gap day. Key `hall-gap:theater-<theaterId>:<cinemaDate>`.
 
         The same condition always has the same key, so it is listed once, for every staff member alike. `read` is the signed-in member's own: marking keys read (`POST /admin/alert-reads`) changes nobody else's badge. Unread first, then by kind and time; cursor-paged over the current list, with `total` and `unreadCount` for the whole list.
       operationId: listAlerts
@@ -40944,7 +40944,7 @@ components:
           description: Online charges (card, wallet) declined, or closed by the customer at the wallet, today. Open the Payments screen with `status=failed` and today as the period.
       required:
         - count
-    LowSalesAlert:
+    LowSalesShowtime:
       type: object
       properties:
         showtimeId:
@@ -40961,11 +40961,6 @@ components:
         movie:
           nullable: false
           description: 'The movie: id and title (`name`).'
-          allOf:
-            - $ref: '#/components/schemas/NamedRef'
-        theater:
-          nullable: false
-          description: The theater.
           allOf:
             - $ref: '#/components/schemas/NamedRef'
         hall:
@@ -40996,19 +40991,111 @@ components:
         - showtimeId
         - startsAt
         - movie
-        - theater
         - hall
         - ticketsSold
         - seatCapacity
         - soldShare
+    LowSalesAlert:
+      type: object
+      properties:
+        showtimeId:
+          type: integer
+          nullable: false
+          example: 81
+          description: 'The showtime: open its manage panel with `GET /admin/showtimes/{id}`.'
+        startsAt:
+          type: string
+          format: date-time
+          nullable: false
+          example: '2026-10-16T23:30:00+03:00'
+          description: 'Starts at (after now: a started showtime is no longer an alert).'
+        movie:
+          nullable: false
+          description: 'The movie: id and title (`name`).'
+          allOf:
+            - $ref: '#/components/schemas/NamedRef'
+        hall:
+          nullable: false
+          description: The hall.
+          allOf:
+            - $ref: '#/components/schemas/NamedRef'
+        ticketsSold:
+          type: integer
+          nullable: false
+          minimum: 0
+          example: 54
+          description: Seats in Confirmed bookings.
+        seatCapacity:
+          type: integer
+          nullable: false
+          minimum: 1
+          example: 192
+          description: Seats on sale.
+        soldShare:
+          type: number
+          nullable: false
+          minimum: 0
+          maximum: 0.35
+          example: 0.2813
+          description: Tickets sold ÷ seats, a ratio with 4 decimals (always under 0.35 here).
+        theater:
+          nullable: false
+          description: The theater.
+          allOf:
+            - $ref: '#/components/schemas/NamedRef'
+        showtimeCount:
+          type: integer
+          nullable: false
+          minimum: 1
+          example: 4
+          description: How many of the theater's showtimes later today are under 35% sold.
+        showtimes:
+          nullable: false
+          description: Every one of them, soonest first.
+          type: array
+          items:
+            $ref: '#/components/schemas/LowSalesShowtime'
+      required:
+        - showtimeId
+        - startsAt
+        - movie
+        - hall
+        - ticketsSold
+        - seatCapacity
+        - soldShare
+        - theater
+        - showtimeCount
+        - showtimes
     HallGapAlert:
       type: object
       properties:
         hall:
           nullable: false
-          description: The hall with nothing scheduled.
+          description: The first of `halls`, by name.
           allOf:
             - $ref: '#/components/schemas/NamedRef'
+        hallCount:
+          type: integer
+          nullable: false
+          minimum: 1
+          example: 3
+          description: How many halls have nothing scheduled on the alert's `cinemaDate`.
+        halls:
+          nullable: false
+          description: The halls with nothing scheduled on the alert's `cinemaDate`, by name.
+          type: array
+          items:
+            $ref: '#/components/schemas/NamedRef'
+        dates:
+          nullable: false
+          example:
+            - '2026-10-17'
+            - '2026-10-18'
+          description: Every cinema day of the next 7 on which one of the theater's halls has a gap, the alert's `cinemaDate` first.
+          type: array
+          items:
+            type: string
+            format: date
         theater:
           nullable: false
           description: 'Its theater: open its timeline with `GET /admin/showtimes?theaterId=&date=` on the alert''s `cinemaDate`.'
@@ -41016,6 +41103,9 @@ components:
             - $ref: '#/components/schemas/NamedRef'
       required:
         - hall
+        - hallCount
+        - halls
+        - dates
         - theater
     AdminAlert:
       type: object
@@ -41026,7 +41116,7 @@ components:
           maxLength: 200
           pattern: ^[a-z0-9:-]{1,200}$
           example: failed-payments:2026-10-16:6
-          description: 'The stable key: `failed-payments:<cinemaDate>:<count>`, `low-sales:<showtimeId>` or `hall-gap:<hallId>:<cinemaDate>`. The same condition always has the same key, so it is listed once and stays read once read; a new failed payment changes the count in the key, so that alert is unread again. Send it to `POST /admin/alert-reads`.'
+          description: 'The stable key: `failed-payments:<cinemaDate>:<count>`, `low-sales:theater-<theaterId>:<cinemaDate>` or `hall-gap:theater-<theaterId>:<cinemaDate>`. The same condition always has the same key, so it is listed once and stays read once read; a new failed payment changes the count in the key, so that alert is unread again. Send it to `POST /admin/alert-reads`.'
         kind:
           nullable: false
           example: failed_payments
@@ -41241,7 +41331,7 @@ components:
           maxItems: 200
           example:
             - failed-payments:2026-10-16:6
-            - low-sales:81
+            - low-sales:theater-3:2026-10-16
           description: The `key`s to mark read, 1 to 200, as `GET /admin/alerts` gave them. Omit to mark every alert current at this call read ("Mark all as read"), including one that appeared after the panel was drawn; send the panel's keys to mark only what it shows. A key that is not a current alert any more is ignored.
           type: array
           items:

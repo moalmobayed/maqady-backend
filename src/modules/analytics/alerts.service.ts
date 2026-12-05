@@ -19,9 +19,9 @@ import {
 } from './analytics.constants';
 import {
   failedPaymentsAlert,
-  hallGapAlert,
+  hallGapAlerts,
   inTheater,
-  lowSalesAlert,
+  lowSalesAlerts,
   sortAlerts,
   startAfter,
   withReadState,
@@ -50,9 +50,10 @@ export class AlertsService {
 
   /**
    * Every alert that holds at `now`, in no particular order: failed online payments on today's
-   * cinema day, showtimes later today under `LOW_SALES_THRESHOLD_PERCENT` sold, and active halls
-   * of active theaters with no scheduled showtime on an open cinema day among today and the next
-   * `HALL_GAP_DAYS - 1` (a day the theater is closed, or has no hours for, is no gap). Reads on
+   * cinema day, showtimes later today under `LOW_SALES_THRESHOLD_PERCENT` sold (one alert per
+   * theater), and active halls of active theaters with no scheduled showtime on an open cinema day
+   * among today and the next `HALL_GAP_DAYS - 1` (one alert per theater; a day the theater is
+   * closed, or has no hours for, is no gap). Reads on
    * the current executor, so it also runs inside a request transaction.
    */
   async current(now: Date): Promise<Alert[]> {
@@ -74,8 +75,8 @@ export class AlertsService {
     const failedAlert = failedPaymentsAlert(cinemaDate, failed);
     return [
       ...(failedAlert === null ? [] : [failedAlert]),
-      ...lowSales.map((row) => lowSalesAlert(row, cinemaDate)),
-      ...gaps.map(hallGapAlert),
+      ...lowSalesAlerts(lowSales, cinemaDate, LOW_SALES_THRESHOLD_PERCENT),
+      ...hallGapAlerts(gaps),
     ];
   }
 

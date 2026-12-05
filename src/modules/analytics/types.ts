@@ -621,22 +621,38 @@ export interface FailedPaymentsFacts {
   readonly count: number;
 }
 
-/** `low-sales`: a showtime later today under the threshold. */
-export interface LowSalesFacts {
+/** One showtime later today under the threshold. */
+export interface LowSalesShowtime {
   readonly showtimeId: number;
   readonly startsAt: Date;
   readonly movie: NamedRef;
-  readonly theater: TheaterRef;
   readonly hall: NamedRef;
   readonly ticketsSold: number;
   readonly seatCapacity: number;
   readonly soldShare: number;
 }
 
-/** `hall-gap`: an active hall with no showtime on an open cinema day. */
+/**
+ * `low-sales`: one theater's showtimes later today under the threshold, soonest first. The
+ * single-showtime fields describe the soonest of them.
+ */
+export interface LowSalesFacts extends LowSalesShowtime {
+  readonly theater: TheaterRef;
+  readonly showtimeCount: number;
+  readonly showtimes: readonly LowSalesShowtime[];
+}
+
+/**
+ * `hall-gap`: one theater's active halls with no showtime on its first open cinema day with a gap
+ * (the alert's `cinemaDate`), by name; `hall` is the first of them. `dates` is every gap day of
+ * the window, that one first.
+ */
 export interface HallGapFacts {
   readonly hall: NamedRef;
   readonly theater: TheaterRef;
+  readonly hallCount: number;
+  readonly halls: readonly NamedRef[];
+  readonly dates: readonly CalendarDate[];
 }
 
 /** One current alert, with its stable key (design §13.3). Exactly one facts field is set. */
