@@ -1,6 +1,7 @@
 import { ApiProperty, ApiSchema } from '@nestjs/swagger';
 import { MoneyResponse } from '../../../common/money/dto/money-response.dto';
 import { NamedRefResponse } from '../../bookings/dto/booking-showtime.response';
+import { ImageResponse } from '../../media/dto/image.response';
 import { HALL_FORMATS } from '../../halls/enums';
 import type { HallFormat } from '../../halls/types';
 import { PAYMENT_METHODS } from '../../payments/enums';
@@ -392,6 +393,13 @@ export class MovieRevenueResponse extends SalesFiguresResponse {
     description: 'The movie: its id and title (`name`).',
   })
   movie!: NamedRefResponse;
+
+  @ApiProperty({
+    type: () => ImageResponse,
+    nullable: true,
+    description: "The movie's poster in its sizes; null when it has none.",
+  })
+  poster!: ImageResponse | null;
 }
 
 /** One slice of "Payment methods" (PRD A1). */

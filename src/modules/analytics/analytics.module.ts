@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { BookingsModule } from '../bookings/bookings.module';
+import { CatalogModule } from '../catalog/catalog.module';
+import { MediaModule } from '../media/media.module';
 import { PaymentsModule } from '../payments/payments.module';
 import { StaffModule } from '../staff/staff.module';
 import { TheatersModule } from '../theaters/theaters.module';
@@ -31,7 +33,14 @@ import { PaymentsReportService } from './payments-report.service';
  * row is built from the response its screen answers.
  */
 @Module({
-  imports: [BookingsModule, PaymentsModule, StaffModule, TheatersModule],
+  imports: [
+    BookingsModule,
+    CatalogModule,
+    MediaModule,
+    PaymentsModule,
+    StaffModule,
+    TheatersModule,
+  ],
   controllers: [AdminPaymentsController, AdminOverviewController, AdminAlertsController],
   providers: [
     PaymentsReportRepository,

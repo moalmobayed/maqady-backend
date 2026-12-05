@@ -222,7 +222,7 @@ export function topMoviesOf(
   limit: number,
 ): MovieRevenue[] {
   return groupBy(rows, (row) => row.movie_id)
-    .map(([id, own]) => ({ movie: refOf(id, movies), ...salesOf(own) }))
+    .map(([id, own]) => ({ movie: refOf(id, movies), poster: null, ...salesOf(own) }))
     .sort((first, second) => {
       if (first.revenue.amount !== second.revenue.amount) {
         return second.revenue.amount - first.revenue.amount;
@@ -278,7 +278,8 @@ export function heatmapOf(rows: readonly ShowtimeAggregateRow[]): HeatmapCell[] 
 
 /**
  * "Revenue · last 30 days" (PRD A1): every cinema date of the window with its revenue (0 when
- * none), for all theaters and for each theater with revenue in the window (plus the selected one),
+ * none), for all theaters and for each theater with revenue in the window, with a showtime in the
+ * period (`theatersInPeriod`, so a theater that sold nothing still has its line at 0), or selected;
  * theaters by name.
  */
 export function revenueTrendOf(
@@ -286,8 +287,10 @@ export function revenueTrendOf(
   dates: readonly CalendarDate[],
   theaters: ReadonlyMap<number, string>,
   selectedTheaterId: number | undefined,
+  theatersInPeriod: readonly number[] = [],
 ): RevenueTrend {
   const ids = new Set(rows.filter((row) => row.revenue > 0).map((row) => row.theater_id));
+  for (const id of theatersInPeriod) ids.add(id);
   if (selectedTheaterId !== undefined) ids.add(selectedTheaterId);
   const pointsOf = (own: readonly DailyRevenueRow[]) =>
     dates.map((cinemaDate) => ({

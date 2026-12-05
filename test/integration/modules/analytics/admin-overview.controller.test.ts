@@ -298,6 +298,11 @@ describe('Admin overview (integration)', () => {
         { movieId: fixtureX.movieId, revenue: money(80000), ticketsSold: 4 },
         { movieId: s3.movieId, revenue: money(19000), ticketsSold: 1 },
       ]);
+      // The fixture movies have no poster: the field is there, null.
+      expect(body.topMovies.map((row) => (row as unknown as { poster: unknown }).poster)).toEqual([
+        null,
+        null,
+      ]);
       expect(
         body.byFormat.map((row) => ({
           format: row.format,

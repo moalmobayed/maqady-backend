@@ -1,4 +1,6 @@
 import { AppError } from '../../../../src/common/errors/app-error';
+import type { CatalogReadService } from '../../../../src/modules/catalog/catalog-read.service';
+import type { StoredImage } from '../../../../src/modules/media/types';
 import type { AlertsService } from '../../../../src/modules/analytics/alerts.service';
 import type { OverviewRepository } from '../../../../src/modules/analytics/overview.repository';
 import { OverviewService } from '../../../../src/modules/analytics/overview.service';
@@ -62,6 +64,8 @@ describe('OverviewService', () => {
   let repository: jest.Mocked<OverviewRepository>;
   let settlement: { settleAllDue: jest.Mock };
   let alerts: { forStaff: jest.Mock };
+  let catalog: { findMoviesByIds: jest.Mock };
+  const poster = { id: 9 } as unknown as StoredImage;
   const alert: StaffAlert = {
     key: 'low-sales:2',
     kind: 'low_sales',
@@ -91,6 +95,7 @@ describe('OverviewService', () => {
       hallFormats: logged('hallFormats', [{ id: 30, format: 'imax' }]),
     } as unknown as jest.Mocked<OverviewRepository>;
     alerts = { forStaff: logged('alerts', [alert]) };
+    catalog = { findMoviesByIds: logged('posters', new Map([[300, { id: 300, poster }]])) };
     settlement = { settleAllDue: logged('settle', { settled: 0 }) };
     // The Payments screen's period rules are a collaborator here; only its clock matters.
     const payments = new PaymentsReportService(
@@ -104,6 +109,7 @@ describe('OverviewService', () => {
       repository,
       payments,
       alerts as unknown as AlertsService,
+      catalog as unknown as CatalogReadService,
       settlement as unknown as SettlementService,
       clock,
     );
@@ -183,6 +189,7 @@ describe('OverviewService', () => {
         'movieTitles',
         'hallFormats',
         'alerts',
+        'posters',
       ]);
       expect(repository.showtimeAggregates.mock.calls).toEqual([
         ['2026-10-10', '2026-10-10', undefined],
@@ -207,6 +214,8 @@ describe('OverviewService', () => {
       expect(overview.tonight.items[0]).toMatchObject({ showtimeId: 2, hasStarted: true });
       expect(overview.byTheater[0]!.theater).toEqual({ id: 3, name: 'Zamalek' });
       expect(overview.topMovies[0]!.movie).toEqual({ id: 300, name: 'The Nile Light' });
+      expect(catalog.findMoviesByIds).toHaveBeenCalledWith([300]);
+      expect(overview.topMovies[0]!.poster).toBe(poster);
       expect(repository.hallFormats).toHaveBeenCalledWith([30]);
       expect(overview.byFormat).toEqual([
         expect.objectContaining({ format: 'imax', share: 1, showtimeCount: 1 }),

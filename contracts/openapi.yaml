@@ -40690,6 +40690,12 @@ components:
           description: 'The movie: its id and title (`name`).'
           allOf:
             - $ref: '#/components/schemas/NamedRef'
+        poster:
+          nullable: true
+          description: The movie's poster in its sizes; null when it has none.
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/Image'
       required:
         - revenue
         - ticketsSold
@@ -40697,6 +40703,7 @@ components:
         - occupancy
         - showtimeCount
         - movie
+        - poster
     ShowtimeSlot:
       type: string
       enum:

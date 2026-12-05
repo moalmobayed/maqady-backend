@@ -3,6 +3,7 @@ import { MoneyResponse } from '../../common/money/dto/money-response.dto';
 import type { Money } from '../../common/money/types';
 import { formatCairoIso } from '../../common/time/time';
 import { NamedRefResponse } from '../bookings/dto/booking-showtime.response';
+import { MediaService } from '../media/media.service';
 import { AlertsResponseMapper } from './alerts-response.mapper';
 import {
   AdminOverviewResponse,
@@ -37,7 +38,10 @@ import type {
 /** Response DTOs of the Overview (U17): times in Cairo ISO, money `{ amount, currency }`. */
 @Injectable()
 export class OverviewResponseMapper {
-  constructor(private readonly alerts: AlertsResponseMapper) {}
+  constructor(
+    private readonly alerts: AlertsResponseMapper,
+    private readonly media: MediaService,
+  ) {}
 
   overview(overview: Overview): AdminOverviewResponse {
     return Object.assign(new AdminOverviewResponse(), {
@@ -98,6 +102,7 @@ export class OverviewResponseMapper {
       topMovies: overview.topMovies.map((row) =>
         Object.assign(new MovieRevenueResponse(), {
           movie: toNamedRef(row.movie),
+          poster: this.media.toImageResponse(row.poster ?? undefined, `${row.movie.name} poster`),
           ...salesOf(row),
         }),
       ),

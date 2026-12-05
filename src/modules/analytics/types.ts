@@ -3,6 +3,7 @@ import type { Page } from '../../common/pagination/types';
 import type { CalendarDate, IsoWeekday } from '../../common/time/types';
 import type { BookingChannel, StaffRef } from '../bookings/types';
 import type { HallFormat } from '../halls/types';
+import type { StoredImage } from '../media/types';
 import type { ShowtimeStatus } from '../showtimes/types';
 import type {
   CardBrand,
@@ -484,9 +485,10 @@ export interface HallFormatRow {
   readonly format: HallFormat;
 }
 
-/** A row of "Top movies by revenue" (PRD A1). */
+/** A row of "Top movies by revenue" (PRD A1), with the movie's poster when it has one. */
 export interface MovieRevenue extends SalesFigures {
   readonly movie: NamedRef;
+  readonly poster: StoredImage | null;
 }
 
 /** One slice of "Payment methods" (PRD A1): card, wallet, cash, card terminal. */

@@ -4,6 +4,7 @@ import { Clock } from '../../common/time/clock';
 import { addDays, cinemaDateOf, cinemaDayBounds } from '../../common/time/time';
 import type { CalendarDate } from '../../common/time/types';
 import { SettlementService } from '../bookings/settlement.service';
+import { CatalogReadService } from '../catalog/catalog-read.service';
 import { OVERVIEW_PERIOD_DAYS, REVENUE_TREND_DAYS, TOP_MOVIES_LIMIT } from './analytics.constants';
 import {
   comparisonDatesOf,
@@ -50,6 +51,7 @@ export class OverviewService {
     private readonly overview: OverviewRepository,
     private readonly payments: PaymentsReportService,
     private readonly alerts: AlertsService,
+    private readonly catalog: CatalogReadService,
     private readonly settlement: SettlementService,
     private readonly clock: Clock,
   ) {}
@@ -121,6 +123,8 @@ export class OverviewService {
     const movieNames = nameMap(await this.overview.movieTitles(currentIds.movieIds));
     const hallFormats = formatMap(await this.overview.hallFormats(currentIds.hallIds));
     const needsAttention = await this.alerts.forStaff(staffUserId, now, theaterId);
+    const topMovies = topMoviesOf(current.showtimes, movieNames, TOP_MOVIES_LIMIT);
+    const posters = await this.catalog.findMoviesByIds(topMovies.map((row) => row.movie.id));
 
     return {
       period,
@@ -133,9 +137,18 @@ export class OverviewService {
       byHall: theater === null ? null : hallRevenueOf(current.showtimes, hallNames),
       byFormat: formatRevenueOf(current.showtimes, hallFormats),
       paymentMethods: paymentMethodsOf(current.methods),
-      topMovies: topMoviesOf(current.showtimes, movieNames, TOP_MOVIES_LIMIT),
+      topMovies: topMovies.map((row) => ({
+        ...row,
+        poster: posters.get(row.movie.id)?.poster ?? null,
+      })),
       heatmap: heatmapOf(current.showtimes),
-      revenueTrend: revenueTrendOf(daily, trendDates, theaterNames, theaterId),
+      revenueTrend: revenueTrendOf(
+        daily,
+        trendDates,
+        theaterNames,
+        theaterId,
+        namedIdsOf(current.showtimes).theaterIds,
+      ),
       tonight: {
         cinemaDate,
         items: tonight.map((row) => tonightShowtimeOf(row, now)),

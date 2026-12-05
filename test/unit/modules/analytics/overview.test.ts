@@ -392,6 +392,28 @@ describe('Overview folds', () => {
         ['Zamalek', [0, 100, 0]],
       ]);
     });
+
+    it('gives a theater that had showtimes but sold nothing its line at zero', () => {
+      const trend = revenueTrendOf(
+        [{ cinema_date: '2026-10-02', theater_id: 3, revenue: 100 }],
+        ['2026-10-01', '2026-10-02'],
+        new Map([
+          [3, 'Zamalek'],
+          [4, 'Maadi'],
+        ]),
+        undefined,
+        [3, 4],
+      );
+      expect(
+        trend.theaters.map((line) => [
+          line.theater.name,
+          line.points.map((point) => point.revenue.amount),
+        ]),
+      ).toEqual([
+        ['Maadi', [0, 0]],
+        ['Zamalek', [0, 100]],
+      ]);
+    });
   });
 
   describe('tonightShowtimeOf and namedIdsOf', () => {
