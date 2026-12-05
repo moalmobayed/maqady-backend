@@ -150,8 +150,8 @@ pages and the admin dashboard.
   showtimes over the 7 cinema days from today in each published theater's hall (13:30, 16:15, 19:00
   and 21:45, plus an after-midnight slot at Downtown and New Cairo on their late Thursday and Friday
   nights), so the ticker, the movie and theater showtime lists and the show-date filter have data;
-  and box office sales (walk-in, cash or card terminal) on up to 8 of each theater's showtimes
-  today, spread over the day and sold 40–85% full, so the admin Overview has revenue, tickets and
+  and box office sales (walk-in, cash or card terminal) on up to 2 of each theater's showtimes
+  today, spread over the day and sold 36–55% full, so the admin Overview has revenue, tickets and
   occupancy (the `sales` step; a showtime that already has a taken seat is left alone).
   Names, phones and emails are invented; release dates are relative to the day you run it. Pictures
   are generated placeholders that go through the real image pipeline into `LOCAL_STORAGE_DIR`; the
@@ -194,15 +194,15 @@ first already holds to that movie.
   Saqr w Kanarya, El Gawahergy in the carousel; Mahmoud El Tany, Red Flag, Shish Doo, Khally
   Balak Min Nafsak) and 4 Coming soon (Hadoota, Leila Bazet Khales, Crypto, Mamsos), with their
   real synopsis, genres, censor rating, release date, official poster, stills, official YouTube
-  trailers and teasers (checked by hand), cast and crew.
-- **118 people** credited on them, with their photo, bio, birthplace and nationality where
+  trailers and teasers (checked by hand), and their directors and first 4 actors.
+- **62 people** credited on them, with their photo, bio, birthplace and nationality where
   elCinema publishes them. It publishes no birth dates.
-- **8 cinemas** in Cairo and Giza (VOX City Centre Almaza, City Stars, Cairo Festival Scene,
-  Cosmos, Galaxy El Manyal, VOX Mall of Egypt, Galaxy Cineplex Mall of Arabia, Cairo Mall),
-  with their address, map position, phones, standard ticket price, as many halls as they ran at
-  once, and the 243 showtimes they actually ran that day, repeated on each of the 7 days.
+- **4 cinemas** in Cairo and Giza (VOX City Centre Almaza, City Stars, Cosmos, VOX Mall of
+  Egypt), with their address, map position, phones, standard ticket price, 4 halls each, and the
+  69 showtimes those halls ran that day (five moved to Red Flag and Shish Doo so every Now
+  showing film plays), repeated on each of the 7 days.
 - **#29 fields, only where a source confirms them**: the elCinema user rating of the 9 Now
-  showing films (`ratingSource: "elCinema users"`); the Egypt Post postal code of the five Cairo
+  showing films (`ratingSource: "elCinema users"`); the Egypt Post postal code of the three Cairo
   cinemas; a prayer room at VOX Mall of Egypt (the mall's facilities page); the VOX halls by the
   experience elCinema lists for each showtime (MAX is `max`, Gold and VIP `vip`); and CC BY-SA
   Wikimedia Commons photos of City Stars (4) and Cosmos (2) for their galleries, each caption

@@ -98,7 +98,7 @@ describe('npm run seed', () => {
       // slots in the Hall 2 of Zamalek and of New Cairo × 7 days (#29).
       'showtimes: 172 created, 0 already there',
       // Today's showtimes of the 5 published theaters (at most 8 each), sold at the box office.
-      'sales: 26 created, 0 already there',
+      'sales: 10 created, 0 already there',
       `Done. Sign in to the dashboard as ${SEED_ADMIN_EMAIL}.`,
     ]);
     const afterFirst = await counts();
@@ -150,7 +150,7 @@ describe('npm run seed', () => {
       'movies: 0 created, 12 already there',
       'featured: 0 created, 5 already there',
       'showtimes: 0 created, 172 already there',
-      'sales: 0 created, 26 already there',
+      'sales: 0 created, 10 already there',
       `Done. Sign in to the dashboard as ${SEED_ADMIN_EMAIL}.`,
     ]);
     expect(await counts()).toEqual(afterFirst);
@@ -177,7 +177,7 @@ describe('npm run seed', () => {
       'movies: 0 created, 12 already there',
       'featured: 0 created, 5 already there',
       'showtimes: 0 created, 172 already there',
-      'sales: 0 created, 26 already there',
+      'sales: 0 created, 10 already there',
       'Done.',
     ]);
     expect(await counts()).toEqual(before);

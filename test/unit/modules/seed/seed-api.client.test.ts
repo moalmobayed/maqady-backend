@@ -20,7 +20,7 @@ describe('SeedApiClient', () => {
         response(429, { error: { code: 'RATE_LIMITED' } }, { 'Retry-After': '1' }),
       )
       .mockResolvedValueOnce(response(201, { reference: 'MQ-1' }));
-    global.fetch = fetchMock as unknown as typeof fetch;
+    global.fetch = fetchMock;
     const client = new SeedApiClient('http://api');
 
     const result = client.write<{ reference: string }>('POST', '/admin/counter-holds', {});
@@ -41,7 +41,7 @@ describe('SeedApiClient', () => {
       .fn()
       .mockImplementation(() =>
         Promise.resolve(response(429, { error: { code: 'RATE_LIMITED' } })),
-      ) as unknown as typeof fetch;
+      );
     const result = new SeedApiClient('http://api').get('/admin/showtimes');
     const settled = expect(result).rejects.toThrow(
       'Seed: GET /admin/showtimes answered 429 RATE_LIMITED',

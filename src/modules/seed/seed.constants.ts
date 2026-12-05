@@ -72,8 +72,8 @@ export const SEED_SHOWTIME_DAYS = 7;
  * each to a share between these percentages. A staff member has one counter hold at a time, so
  * sales go one after another; the cap keeps a remote run within minutes.
  */
-export const SEED_SALES_SHOWTIMES_PER_THEATER = 8;
-export const SEED_SALES_PERCENT = { min: 40, max: 85 } as const;
+export const SEED_SALES_SHOWTIMES_PER_THEATER = 2;
+export const SEED_SALES_PERCENT = { min: 36, max: 55 } as const;
 
 /** One sale in this many is paid on the card terminal; the others in cash. */
 export const SEED_CARD_TERMINAL_EVERY = 3;
