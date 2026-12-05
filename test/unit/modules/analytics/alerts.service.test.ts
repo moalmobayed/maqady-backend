@@ -116,6 +116,28 @@ describe('AlertsService', () => {
     });
   });
 
+  describe('forStaff', () => {
+    it("lists every current alert with the caller's read state, unread first, without settling", async () => {
+      repository.readsOf.mockResolvedValue([
+        { alert_key: 'low-sales:81', seen_at: new Date('2026-10-10T20:00:00Z') },
+      ]);
+      const alerts = await service.forStaff(7, NOW);
+      expect(settlement.settleAllDue).not.toHaveBeenCalled();
+      expect(alerts.map((alert) => [alert.key, alert.read])).toEqual([
+        ['failed-payments:2026-10-10:2', false],
+        ['hall-gap:30:2026-10-12', false],
+        ['low-sales:81', true],
+      ]);
+    });
+
+    it("keeps one theater's alerts and the chain's failed payments", async () => {
+      expect((await service.forStaff(7, NOW, 4)).map((alert) => alert.key)).toEqual([
+        'failed-payments:2026-10-10:2',
+      ]);
+      expect((await service.forStaff(7, NOW, 3)).map((alert) => alert.key)).toHaveLength(3);
+    });
+  });
+
   describe('page', () => {
     it('settles first, then lists unread first with the counts of the whole list', async () => {
       repository.readsOf.mockResolvedValue([

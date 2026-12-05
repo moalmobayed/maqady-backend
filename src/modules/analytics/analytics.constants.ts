@@ -16,9 +16,6 @@ export const RATIO_DECIMALS = 4;
 /** "Top movies by revenue" lists at most this many movies (PRD A1). */
 export const TOP_MOVIES_LIMIT = 5;
 
-/** The "Tonight" list shows at most this many of today's showtimes, soonest first (PRD A1). */
-export const TONIGHT_LIMIT = 20;
-
 /** "Revenue · last 30 days" (PRD A1): the trend covers this many cinema days. */
 export const REVENUE_TREND_DAYS = 30;
 

@@ -1,9 +1,14 @@
 import { AppError } from '../../../../src/common/errors/app-error';
+import type { AlertsService } from '../../../../src/modules/analytics/alerts.service';
 import type { OverviewRepository } from '../../../../src/modules/analytics/overview.repository';
 import { OverviewService } from '../../../../src/modules/analytics/overview.service';
 import { PaymentsReportService } from '../../../../src/modules/analytics/payments-report.service';
 import type { PaymentsReportRepository } from '../../../../src/modules/analytics/payments-report.repository';
-import type { ShowtimeAggregateRow, TonightRow } from '../../../../src/modules/analytics/types';
+import type {
+  ShowtimeAggregateRow,
+  StaffAlert,
+  TonightRow,
+} from '../../../../src/modules/analytics/types';
 import type { SettlementService } from '../../../../src/modules/bookings/settlement.service';
 import type { PaymentProvider } from '../../../../src/modules/payments/payment-provider';
 import type { StaffService } from '../../../../src/modules/staff/staff.service';
@@ -43,7 +48,6 @@ function tonightRow(overrides: Partial<TonightRow> = {}): TonightRow {
     movie_title: 'The Nile Light',
     tickets: 1,
     revenue: 23000,
-    total_count: 26,
     ...overrides,
   };
 }
@@ -57,6 +61,18 @@ describe('OverviewService', () => {
     });
   let repository: jest.Mocked<OverviewRepository>;
   let settlement: { settleAllDue: jest.Mock };
+  let alerts: { forStaff: jest.Mock };
+  const alert: StaffAlert = {
+    key: 'low-sales:2',
+    kind: 'low_sales',
+    cinemaDate: '2026-10-10',
+    title: 'The Nile Light 00:30 in Hall 1, Zamalek, is 3% sold',
+    failedPayments: null,
+    lowSales: null,
+    hallGap: null,
+    read: false,
+    readAt: null,
+  };
   let service: OverviewService;
   const clock = new TestClock(NOW);
 
@@ -72,7 +88,9 @@ describe('OverviewService', () => {
       theaterNames: logged('theaterNames', [{ id: 3, name: 'Zamalek' }]),
       hallNames: logged('hallNames', [{ id: 30, name: 'Hall 1' }]),
       movieTitles: logged('movieTitles', [{ id: 300, name: 'The Nile Light' }]),
+      hallFormats: logged('hallFormats', [{ id: 30, format: 'imax' }]),
     } as unknown as jest.Mocked<OverviewRepository>;
+    alerts = { forStaff: logged('alerts', [alert]) };
     settlement = { settleAllDue: logged('settle', { settled: 0 }) };
     // The Payments screen's period rules are a collaborator here; only its clock matters.
     const payments = new PaymentsReportService(
@@ -85,6 +103,7 @@ describe('OverviewService', () => {
     service = new OverviewService(
       repository,
       payments,
+      alerts as unknown as AlertsService,
       settlement as unknown as SettlementService,
       clock,
     );
@@ -151,7 +170,7 @@ describe('OverviewService', () => {
 
   describe('read', () => {
     it('settles first, then reads the period, its comparison, the trend and Tonight', async () => {
-      const overview = await service.read({ period: 'today' });
+      const overview = await service.read({ period: 'today' }, 7);
       expect(calls).toEqual([
         'settle',
         'showtimes',
@@ -162,13 +181,16 @@ describe('OverviewService', () => {
         'tonight',
         'theaterNames',
         'movieTitles',
+        'hallFormats',
+        'alerts',
       ]);
       expect(repository.showtimeAggregates.mock.calls).toEqual([
         ['2026-10-10', '2026-10-10', undefined],
         ['2026-10-03', '2026-10-03', undefined],
       ]);
       expect(repository.dailyRevenue).toHaveBeenCalledWith('2026-09-11', '2026-10-10', undefined);
-      expect(repository.tonight).toHaveBeenCalledWith('2026-10-10', NOW, undefined, 20);
+      expect(repository.tonight).toHaveBeenCalledWith('2026-10-10', NOW, undefined);
+      expect(alerts.forStaff).toHaveBeenCalledWith(7, NOW, undefined);
       expect(overview.comparison).toMatchObject({
         basis: 'same_weekday_last_week',
         dateFrom: '2026-10-03',
@@ -181,18 +203,34 @@ describe('OverviewService', () => {
         cinemaDate: '2026-10-10',
         serverTime: NOW,
       });
-      expect(overview.tonight).toMatchObject({ cinemaDate: '2026-10-10', total: 26 });
+      expect(overview.tonight).toMatchObject({ cinemaDate: '2026-10-10', total: 1 });
       expect(overview.tonight.items[0]).toMatchObject({ showtimeId: 2, hasStarted: true });
       expect(overview.byTheater[0]!.theater).toEqual({ id: 3, name: 'Zamalek' });
       expect(overview.topMovies[0]!.movie).toEqual({ id: 300, name: 'The Nile Light' });
+      expect(repository.hallFormats).toHaveBeenCalledWith([30]);
+      expect(overview.byFormat).toEqual([
+        expect.objectContaining({ format: 'imax', share: 1, showtimeCount: 1 }),
+      ]);
+      expect(overview.needsAttention).toEqual([alert]);
+    });
+
+    it('names the selected theater even when it sold nothing in the period or the trend', async () => {
+      repository.showtimeAggregates.mockResolvedValue([]);
+      repository.dailyRevenue.mockResolvedValue([]);
+      const overview = await service.read({ period: '7d', theaterId: 3 }, 7);
+      expect(repository.theaterNames).toHaveBeenCalledWith([3]);
+      expect(overview.revenueTrend.theaters).toEqual([
+        expect.objectContaining({ theater: { id: 3, name: 'Zamalek' } }),
+      ]);
     });
 
     it('scopes every read to the selected theater and adds revenue by hall', async () => {
-      const overview = await service.read({ period: '7d', theaterId: 3 });
+      const overview = await service.read({ period: '7d', theaterId: 3 }, 7);
       expect(calls[0]).toBe('theater');
       expect(repository.showtimeAggregates).toHaveBeenCalledWith('2026-10-04', '2026-10-10', 3);
       expect(repository.methodSplit).toHaveBeenCalledWith('2026-09-27', '2026-10-03', 3);
-      expect(repository.tonight).toHaveBeenCalledWith('2026-10-10', NOW, 3, 20);
+      expect(repository.tonight).toHaveBeenCalledWith('2026-10-10', NOW, 3);
+      expect(alerts.forStaff).toHaveBeenCalledWith(7, NOW, 3);
       expect(repository.hallNames).toHaveBeenCalledWith([30]);
       expect(overview.theater).toEqual({ id: 3, name: 'Zamalek' });
       expect(overview.byHall).toEqual([
@@ -202,25 +240,36 @@ describe('OverviewService', () => {
 
     it('answers NOT_FOUND for an unknown theater before settling or reading', async () => {
       repository.findTheater.mockResolvedValue(undefined);
-      await expect(service.read({ theaterId: 99 })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      await expect(service.read({ theaterId: 99 }, 7)).rejects.toMatchObject({ code: 'NOT_FOUND' });
       expect(settlement.settleAllDue).not.toHaveBeenCalled();
       expect(repository.showtimeAggregates).not.toHaveBeenCalled();
     });
 
     it('refuses a bad period before any read', async () => {
-      await expect(service.read({ period: '7d', dateFrom: '2026-10-01' })).rejects.toMatchObject({
-        code: 'VALIDATION_FAILED',
-      });
+      await expect(service.read({ period: '7d', dateFrom: '2026-10-01' }, 7)).rejects.toMatchObject(
+        {
+          code: 'VALIDATION_FAILED',
+        },
+      );
       expect(calls).toEqual([]);
     });
 
     it('answers an empty Tonight with a zero total', async () => {
       repository.tonight.mockResolvedValue([]);
-      expect((await service.read({})).tonight).toEqual({
+      expect((await service.read({}, 7)).tonight).toEqual({
         cinemaDate: '2026-10-10',
         items: [],
         total: 0,
       });
+    });
+
+    it('lists every showtime of Tonight, its total the list length', async () => {
+      repository.tonight.mockResolvedValue(
+        Array.from({ length: 25 }, (_, index) => tonightRow({ showtime_id: index + 1 })),
+      );
+      const { tonight } = await service.read({}, 7);
+      expect(tonight.items).toHaveLength(25);
+      expect(tonight.total).toBe(25);
     });
   });
 });

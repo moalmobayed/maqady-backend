@@ -20,6 +20,7 @@ import {
 import {
   failedPaymentsAlert,
   hallGapAlert,
+  inTheater,
   lowSalesAlert,
   sortAlerts,
   startAfter,
@@ -103,6 +104,19 @@ export class AlertsService {
       cinemaDate: cinemaDateOf(now),
       serverTime: now,
     };
+  }
+
+  /**
+   * The Overview's "Needs attention": the alerts that hold at `now` with this staff member's read
+   * state, unread first, all of them (the bell's list without paging). With `theaterId`, only that
+   * theater's low-sales and hall-gap alerts; the failed-payments alert is the chain's (its key and
+   * read state are the bell's) and is kept in every scope. The caller settles due payments first.
+   */
+  async forStaff(staffUserId: number, now: Date, theaterId?: number): Promise<StaffAlert[]> {
+    const current = (await this.current(now)).filter(
+      (alert) => theaterId === undefined || inTheater(alert, theaterId),
+    );
+    return sortAlerts(await this.withReads(staffUserId, current));
   }
 
   /**

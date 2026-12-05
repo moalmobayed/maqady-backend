@@ -2,6 +2,8 @@ import { money } from '../../common/money/money';
 import type { Money } from '../../common/money/types';
 import { addDays, cairoWallClockOf, weekdayOfCinemaDate } from '../../common/time/time';
 import type { CalendarDate, IsoWeekday } from '../../common/time/types';
+import { HALL_FORMATS } from '../halls/enums';
+import type { HallFormat } from '../halls/types';
 import { PAYMENT_METHODS } from '../payments/enums';
 import { RATIO_DECIMALS, SAME_WEEKDAY_OFFSET_DAYS } from './analytics.constants';
 import { SHOWTIME_SLOTS } from './enums';
@@ -9,6 +11,7 @@ import { channelOfMethod } from './transaction-status.sql';
 import type {
   ComparisonDates,
   DailyRevenueRow,
+  FormatRevenue,
   HallRevenue,
   HeatmapCell,
   KpiCard,
@@ -191,6 +194,25 @@ export function hallRevenueOf(
   return groupBy(rows, (row) => row.hall_id)
     .map(([id, own]) => ({ hall: refOf(id, halls), ...salesOf(own) }))
     .sort(byRevenueThenName((row) => row.hall));
+}
+
+/**
+ * "Revenue by format" (PRD A1): the period's showtimes by their hall's screen format, each format
+ * that had a showtime, highest revenue first (then in `HALL_FORMATS` order), with its share of the
+ * period's revenue. A showtime whose hall's format is not in `formats` is left out.
+ */
+export function formatRevenueOf(
+  rows: readonly ShowtimeAggregateRow[],
+  formats: ReadonlyMap<number, HallFormat>,
+): FormatRevenue[] {
+  const total = sum(rows, (row) => row.revenue);
+  return HALL_FORMATS.map((format) => {
+    const own = rows.filter((row) => formats.get(row.hall_id) === format);
+    return { own, figures: { format, ...salesOf(own) } };
+  })
+    .filter((entry) => entry.own.length > 0)
+    .map(({ figures }) => ({ ...figures, share: ratioOf(figures.revenue.amount, total) }))
+    .sort((first, second) => second.revenue.amount - first.revenue.amount);
 }
 
 /** "Top movies by revenue" (PRD A1): the `limit` movies with the most revenue in the period. */

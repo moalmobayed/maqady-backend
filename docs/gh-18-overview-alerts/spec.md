@@ -2,7 +2,7 @@
 title: U17 — Overview and bell - overview analytics, alerts with keys, unread state
 owner: Mohamed Tarek
 status: Built
-last_verified: 2026-10-29
+last_verified: 2026-12-05
 tags: [admin, overview, analytics, kpis, heatmap, alerts, bell, notifications, cinema-day]
 ---
 
@@ -59,8 +59,9 @@ sold, halls with nothing scheduled on an open day of the next 7), each read once
 | **Revenue by theater**: every theater in scope with a showtime in the period, plus any with revenue in the comparison, highest revenue first (then name, id); `byHall` the same per hall; `topMovies` the 5 with most revenue (then tickets, title) | PRD A1; a theater that sold last week and nothing now still shows its drop. |
 | **Heatmap**: 35 cells, the cinema date's ISO weekday (1 Monday … 7 Sunday) × the start-time slot by Cairo wall time (`before_15` 06:00–14:59, `15_18`, `18_21`, `21_24`, `after_midnight` 00:00–05:59), each with showtimes, tickets, seats and occupancy ("% of seats sold"), scheduled showtimes only | Design §13.3 "Heatmap slots"; design inventory "Occupancy by day and time". The slot comes from `cairoWallClockOf()`, never offset math. |
 | **Revenue · last 30 days**: the 30 cinema days ending on the period's `dateTo`, every date present (0 when none), for all theaters (`totals`) and per theater with revenue in the window (and the selected one), by name | PRD A1 "Revenue · last 30 days by theater". |
-| **Tonight**: today's scheduled showtimes still to end, whatever the period, soonest first, at most 20 with the `total`; each with `hasStarted`, tickets, seats, `soldShare` and revenue | PRD A1 "the Tonight list"; the dashboard colours above 85% and below 35%. |
-| **Needs attention** on the Overview is the bell's list (`GET /admin/alerts`), not repeated in the overview response | One source for both; the Overview is admin-only, the bell is for both roles. |
+| **Tonight**: today's scheduled showtimes still to end, whatever the period, soonest first, every one of them (uncapped since 2026-12-05; `total` is the list's length); each with `hasStarted`, tickets, seats, `soldShare` and revenue | PRD A1 "the Tonight list"; the dashboard colours above 85% and below 35%. |
+| **Needs attention** on the Overview is the bell's list (`GET /admin/alerts`), embedded as `needsAttention` (2026-12-05): every current alert with the caller's read state, unread first; with `theaterId` only that theater's `low_sales` and `hall_gap`, while `failed_payments` (the chain's, with the bell's key) shows in every scope | One computation for both; the dashboard needs it in one response. |
+| **Revenue by format** (`byFormat`, 2026-12-05): the period's showtimes by their hall's screen format (`halls.format`), each format with a showtime, highest revenue first, with its share of the period's revenue | PRD A1 "Revenue by format". The design's 3D is not a hall format (#29); there is no "3D" bucket. |
 | **Alerts computed on read, each with a stable key**: `failed-payments:<cinemaDate>:<count>` (online charges, card or wallet, declined or closed at the wallet, with `completed_at` on today's cinema day; none when 0), `low-sales:<showtimeId>` (a scheduled showtime of today's cinema date that starts after now with Confirmed seats × 100 < 35 × `seat_capacity`), `hall-gap:<hallId>:<cinemaDate>` (an active hall of an `active` theater with no scheduled showtime on that date, for today and the 6 days after it, on days the theater is open) | Design §13.3 "Alerts"; PRD A1 "Needs attention". The count in the failed-payments key makes a new failure unread again. A closed day (a special date, a closed weekday, no hours) is no gap: nothing can be scheduled then (recorded as a deviation in design §13.3). A draft theater is not public yet; a paused one has stopped selling on purpose. |
 | **Read state** in `staff_alert_reads` (PK `staff_user_id, alert_key`, `seen_at`): per staff member; the unread count is the current keys with no row for the caller | Design §6.2, §13.3. |
 | **`POST /admin/alert-reads`** takes optional `keys` (1 to 200; the panel opening one alert) or marks every key current at that call ("Mark all as read", so one that appeared after the panel was drawn too; the panel sends its keys to mark only what it shows); only current keys are marked (a stale one is ignored), a key read twice keeps its first `seen_at` (`ON CONFLICT DO NOTHING`), and the caller's reads older than 30 days are deleted on the way (tidying, never correctness: every key is tied to a cinema day at most 6 days ahead). Answers `200 { markedCount, unreadCount, total }`. Not strict (design §11 lists it without **S**; marking is naturally idempotent); a sent `Idempotency-Key` is honoured | Design §11, §13.3. |
@@ -116,12 +117,13 @@ dateFrom, dateTo, days, from, to }`, `theater` (`NamedRef` or null), `cinemaDate
 (OptionalMoneyKpi), counterShare (RatioKpi) }` (each `{ value, previous, change }`), `byTheater
 [TheaterRevenue { theater, revenue, ticketsSold, seatsOnSale, occupancy, showtimeCount,
 averageTicket, online, counter, previousRevenue, change }]`, `byHall` (`[HallRevenue { hall, …
-SalesFigures }]` or null), `paymentMethods [MethodRevenue { method, amount, share }]` (all four),
+SalesFigures }]` or null), `byFormat [FormatRevenue { format, share, … SalesFigures }]`, `paymentMethods [MethodRevenue { method, amount, share }]` (all four),
 `topMovies [MovieRevenue { movie, … SalesFigures }]`, `heatmap [HeatmapCell { weekday, slot,
 showtimeCount, ticketsSold, seatsOnSale, occupancy }]` (35), `revenueTrend { dateFrom, dateTo,
 totals [RevenuePoint { cinemaDate, revenue }], theaters [{ theater, points }] }`, `tonight {
 cinemaDate, items [TonightShowtime { showtimeId, startsAt, endsAt, cinemaDate, hasStarted, movie,
-theater, hall, ticketsSold, seatCapacity, soldShare, revenue }], total }`.
+theater, hall, ticketsSold, seatCapacity, soldShare, revenue }], total }`, `needsAttention
+[AdminAlert]`.
 
 `AdminAlertPage`: `items [AdminAlert { key, kind (failed_payments, low_sales, hall_gap),
 cinemaDate, title, read, readAt, failedPayments { count } | null, lowSales { showtimeId, startsAt,

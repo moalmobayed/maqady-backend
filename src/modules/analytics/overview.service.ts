@@ -4,16 +4,12 @@ import { Clock } from '../../common/time/clock';
 import { addDays, cinemaDateOf, cinemaDayBounds } from '../../common/time/time';
 import type { CalendarDate } from '../../common/time/types';
 import { SettlementService } from '../bookings/settlement.service';
-import {
-  OVERVIEW_PERIOD_DAYS,
-  REVENUE_TREND_DAYS,
-  TONIGHT_LIMIT,
-  TOP_MOVIES_LIMIT,
-} from './analytics.constants';
+import { OVERVIEW_PERIOD_DAYS, REVENUE_TREND_DAYS, TOP_MOVIES_LIMIT } from './analytics.constants';
 import {
   comparisonDatesOf,
   datesBetween,
   figuresOf,
+  formatRevenueOf,
   hallRevenueOf,
   heatmapOf,
   kpisOf,
@@ -24,11 +20,13 @@ import {
   tonightShowtimeOf,
   topMoviesOf,
 } from './overview';
+import { AlertsService } from './alerts.service';
 import { OverviewRepository } from './overview.repository';
 import { PaymentsReportService } from './payments-report.service';
 import type {
   ComparisonPeriod,
   NamedRow,
+  HallFormatRow,
   Overview,
   OverviewPeriod,
   OverviewQuery,
@@ -39,9 +37,10 @@ import type {
 /**
  * The admin Overview (PRD A1; design §11, §13.3), admins only: the KPI cards with their
  * comparisons, revenue by theater (and by hall for one theater), payment methods, top movies, the
- * busy-times heatmap, "Revenue · last 30 days" and "Tonight", for a period of cinema days and all
- * theaters or one. Computed on read with SQL aggregates after a batched settlement, never from
- * rollups; the "Needs attention" list is the bell's (`AlertsService`).
+ * busy-times heatmap, "Revenue by format", "Revenue · last 30 days", "Tonight" and "Needs
+ * attention", for a period of cinema days and all theaters or one. Computed on read with SQL
+ * aggregates after a batched settlement, never from rollups; "Needs attention" is the bell's list
+ * (`AlertsService`) in the same scope, with the caller's read state.
  *
  * Exported for the overview CSV (U19), which exports the same view.
  */
@@ -50,6 +49,7 @@ export class OverviewService {
   constructor(
     private readonly overview: OverviewRepository,
     private readonly payments: PaymentsReportService,
+    private readonly alerts: AlertsService,
     private readonly settlement: SettlementService,
     private readonly clock: Clock,
   ) {}
@@ -81,11 +81,12 @@ export class OverviewService {
   }
 
   /**
-   * `GET /admin/overview`. An unknown `theaterId` is `NOT_FOUND`. Due slow payments are settled
-   * first in their own transaction, so a sale whose result is due counts (or not) as it ends.
-   * Seven reads, one after the other, whatever the period's size: no query per row.
+   * `GET /admin/overview`, for staff member `staffUserId` (whose read state "Needs attention"
+   * shows). An unknown `theaterId` is `NOT_FOUND`. Due slow payments are settled first in their
+   * own transaction, so a sale whose result is due counts (or not) as it ends. A fixed number of
+   * reads, one after the other, whatever the period's size: no query per row.
    */
-  async read(query: OverviewQuery): Promise<Overview> {
+  async read(query: OverviewQuery, staffUserId: number): Promise<Overview> {
     const period = this.periodOf(query);
     const comparison = comparisonOf(period);
     // One after the other: inside a transaction they would share one connection.
@@ -102,18 +103,24 @@ export class OverviewService {
       trendDates[trendDates.length - 1]!,
       theaterId,
     );
-    const tonight = await this.overview.tonight(cinemaDate, now, theaterId, TONIGHT_LIMIT);
+    const tonight = await this.overview.tonight(cinemaDate, now, theaterId);
 
     const ids = namedIdsOf([...current.showtimes, ...previous.showtimes]);
-    const theaterIds = [...ids.theaterIds, ...daily.map((row) => row.theater_id)];
+    // The selected theater is named even when it sold nothing: its trend line still needs a name.
+    const theaterIds = [
+      ...ids.theaterIds,
+      ...daily.map((row) => row.theater_id),
+      ...(theaterId === undefined ? [] : [theaterId]),
+    ];
     const theaterNames = nameMap(await this.overview.theaterNames([...new Set(theaterIds)]));
     const hallNames =
       theater === null
         ? new Map<number, string>()
         : nameMap(await this.overview.hallNames(ids.hallIds));
-    const movieNames = nameMap(
-      await this.overview.movieTitles(namedIdsOf(current.showtimes).movieIds),
-    );
+    const currentIds = namedIdsOf(current.showtimes);
+    const movieNames = nameMap(await this.overview.movieTitles(currentIds.movieIds));
+    const hallFormats = formatMap(await this.overview.hallFormats(currentIds.hallIds));
+    const needsAttention = await this.alerts.forStaff(staffUserId, now, theaterId);
 
     return {
       period,
@@ -124,6 +131,7 @@ export class OverviewService {
       kpis: kpisOf(figuresOf(current), figuresOf(previous)),
       byTheater: theaterRevenueOf(current, previous, theaterNames),
       byHall: theater === null ? null : hallRevenueOf(current.showtimes, hallNames),
+      byFormat: formatRevenueOf(current.showtimes, hallFormats),
       paymentMethods: paymentMethodsOf(current.methods),
       topMovies: topMoviesOf(current.showtimes, movieNames, TOP_MOVIES_LIMIT),
       heatmap: heatmapOf(current.showtimes),
@@ -131,8 +139,9 @@ export class OverviewService {
       tonight: {
         cinemaDate,
         items: tonight.map((row) => tonightShowtimeOf(row, now)),
-        total: tonight[0]?.total_count ?? 0,
+        total: tonight.length,
       },
+      needsAttention,
     };
   }
 
@@ -166,6 +175,10 @@ function comparisonOf(period: OverviewPeriod): ComparisonPeriod {
 
 function nameMap(rows: readonly NamedRow[]): ReadonlyMap<number, string> {
   return new Map(rows.map((row) => [row.id, row.name]));
+}
+
+function formatMap(rows: readonly HallFormatRow[]): ReadonlyMap<number, HallFormatRow['format']> {
+  return new Map(rows.map((row) => [row.id, row.format]));
 }
 
 function invalid(field: string, message: string): AppError {

@@ -7,6 +7,7 @@ import { AppError } from '../../../../src/common/errors/app-error';
 import type { AdminCustomerResponseMapper } from '../../../../src/modules/admin-customers/admin-customer-response.mapper';
 import type { AdminCustomersService } from '../../../../src/modules/admin-customers/admin-customers.service';
 import type { OverviewService } from '../../../../src/modules/analytics/overview.service';
+import type { OverviewResponseMapper } from '../../../../src/modules/analytics/overview-response.mapper';
 import type { PaymentsReportResponseMapper } from '../../../../src/modules/analytics/payments-report-response.mapper';
 import type { PaymentsReportService } from '../../../../src/modules/analytics/payments-report.service';
 import type { AdminBookingResponseMapper } from '../../../../src/modules/bookings/admin-booking-response.mapper';
@@ -98,7 +99,7 @@ describe('ExportsService', () => {
     paymentsReport as unknown as PaymentsReportService,
     paymentResponses as unknown as PaymentsReportResponseMapper,
     overviews as unknown as OverviewService,
-    overviewResponses,
+    overviewResponses as unknown as OverviewResponseMapper,
     options,
     transactions as unknown as TransactionRepository,
     audit as unknown as AuditService,
@@ -253,7 +254,7 @@ describe('ExportsService', () => {
       tonight: { items: [] },
     });
     const file = await service.overview(ADMIN, { period: 'today' });
-    expect(overviews.read).toHaveBeenCalledWith({ period: 'today' });
+    expect(overviews.read).toHaveBeenCalledWith({ period: 'today' }, ADMIN.id);
     expect(overviewResponses.overview).toHaveBeenCalledWith({ marker: true });
     expect(recorded[0]?.metadata).toEqual({ dataset: 'overview', period: 'today' });
     expect(file.filename).toBe('maqady-overview-2026-10-10.csv');

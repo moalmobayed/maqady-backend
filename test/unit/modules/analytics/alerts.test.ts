@@ -3,6 +3,7 @@ import {
   failedPaymentsKey,
   hallGapAlert,
   hallGapKey,
+  inTheater,
   lowSalesAlert,
   lowSalesKey,
   sortAlerts,
@@ -167,5 +168,14 @@ describe('alerts', () => {
     expect(startAfter(list, 'hall-gap:40:2026-10-12', 2)).toBe(2);
     expect(startAfter(list, 'hall-gap:40:2026-10-13', 2)).toBe(2);
     expect(startAfter(list, 'hall-gap:40:2026-10-13', 9)).toBe(4);
+  });
+
+  it("keeps one theater's low-sales and hall-gap alerts, and the chain's failed payments", () => {
+    const failed = failedPaymentsAlert('2026-10-10', 6)!;
+    expect(inTheater(failed, 4)).toBe(true);
+    expect(inTheater(lowSalesAlert(lowSalesRow(), '2026-10-10'), 3)).toBe(true);
+    expect(inTheater(lowSalesAlert(lowSalesRow(), '2026-10-10'), 4)).toBe(false);
+    expect(inTheater(hallGapAlert(gapRow()), 3)).toBe(true);
+    expect(inTheater(hallGapAlert(gapRow({ theater_id: 5 })), 3)).toBe(false);
   });
 });

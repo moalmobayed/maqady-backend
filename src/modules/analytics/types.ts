@@ -2,6 +2,7 @@ import type { Currency, Money } from '../../common/money/types';
 import type { Page } from '../../common/pagination/types';
 import type { CalendarDate, IsoWeekday } from '../../common/time/types';
 import type { BookingChannel, StaffRef } from '../bookings/types';
+import type { HallFormat } from '../halls/types';
 import type { ShowtimeStatus } from '../showtimes/types';
 import type {
   CardBrand,
@@ -363,8 +364,6 @@ export interface TonightRow {
   readonly movie_title: string;
   readonly tickets: number;
   readonly revenue: number;
-  /** How many of today's showtimes match, beyond the page too. */
-  readonly total_count: number;
 }
 
 /** A movie or hall as the Overview and the bell name it: its id and its name (a movie's title). */
@@ -469,6 +468,22 @@ export interface HallRevenue extends SalesFigures {
   readonly hall: NamedRef;
 }
 
+/**
+ * A row of "Revenue by format" (PRD A1): the showtimes of halls of one screen format (a
+ * showtime's format is its hall's), with its share of the period's revenue.
+ */
+export interface FormatRevenue extends SalesFigures {
+  readonly format: HallFormat;
+  /** This format's revenue ÷ the period's, rounded; null when the period has no revenue. */
+  readonly share: number | null;
+}
+
+/** A hall's screen format, read back for "Revenue by format". */
+export interface HallFormatRow {
+  readonly id: number;
+  readonly format: HallFormat;
+}
+
 /** A row of "Top movies by revenue" (PRD A1). */
 export interface MovieRevenue extends SalesFigures {
   readonly movie: NamedRef;
@@ -532,7 +547,7 @@ export interface TonightShowtime {
 export interface TonightList {
   readonly cinemaDate: CalendarDate;
   readonly items: readonly TonightShowtime[];
-  /** Today's showtimes still to end, beyond the list too. */
+  /** How many showtimes `items` holds: every one of today's still to end. */
   readonly total: number;
 }
 
@@ -547,11 +562,14 @@ export interface Overview {
   readonly byTheater: readonly TheaterRevenue[];
   /** Null unless one theater is selected. */
   readonly byHall: readonly HallRevenue[] | null;
+  readonly byFormat: readonly FormatRevenue[];
   readonly paymentMethods: readonly MethodRevenue[];
   readonly topMovies: readonly MovieRevenue[];
   readonly heatmap: readonly HeatmapCell[];
   readonly revenueTrend: RevenueTrend;
   readonly tonight: TonightList;
+  /** "Needs attention": the bell's current alerts in scope, with the caller's read state. */
+  readonly needsAttention: readonly StaffAlert[];
 }
 
 /** The figures of one period before folding, as the repository reads them. */

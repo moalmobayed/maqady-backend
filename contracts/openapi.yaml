@@ -28238,9 +28238,10 @@ paths:
 
         - Period: `period=today|7d|30d` (the server decides today's cinema day), or `dateFrom` / `dateTo` (inclusive, at most 366 days), never both; neither is the last 7 cinema days.
         - `kpis`: Revenue (totals of Confirmed and Completed bookings, on the cinema day of their showtime; a refunded booking drops out), Tickets sold (their seats), Occupancy (tickets ÷ seats on sale of the scheduled showtimes), Avg. ticket (revenue ÷ tickets) and Counter share (the money taken at the box office ÷ all of it). Each card has `previous` and `change` against `comparison`: a single day against the same weekday last week, a longer period against the days just before it.
-        - `byTheater` ("Revenue by theater" with Online / Counter and VS PREV), `byHall` (with `theaterId` only), `paymentMethods`, `topMovies` (5), `heatmap` (weekday × start-time slot, % of seats sold), `revenueTrend` (the 30 cinema days ending on `dateTo`, per theater), `tonight` (today's showtimes still to end, whatever the period).
+        - Scope: no `theaterId` is all theaters (`theater` is null); `theaterId=<id>` is that one theater (`theater` is `{ id, name }`). One theater or all; there is no multi-theater filter.
+        - `byTheater` ("Revenue by theater" with Online / Counter and VS PREV), `byHall` (with `theaterId` only), `byFormat` ("Revenue by format": by the hall's screen format, with its share), `paymentMethods` (`card` and `wallet` are online on the website; `cash` and `card_terminal` are taken at the box office), `topMovies` (5), `heatmap` (weekday 1 Monday … 7 Sunday of the cinema date × the showtime's Cairo start time: `before_15` 06:00–14:59, `15_18` 15:00–17:59, `18_21` 18:00–20:59, `21_24` 21:00–23:59, `after_midnight` 00:00–05:59 of the same cinema day; % of seats sold), `revenueTrend` (the 30 cinema days ending on `dateTo`, per theater), `tonight` (every one of today's scheduled showtimes not yet ended, started ones included, whatever the period; `total` is how many), `needsAttention` (the bell's alerts in scope, with your read state).
         - Ratios have 4 decimals (0.4567 is 45.67%) and are null when there is nothing to divide by; money is piastres.
-        - "Needs attention" is `GET /admin/alerts`; "Export CSV" follows (U19).
+        - "Export CSV" follows (U19).
         - `period` with dates, a bad date, `dateTo` before `dateFrom` or over 366 days: `VALIDATION_FAILED`. An unknown `theaterId`: `NOT_FOUND`.
       operationId: getOverview
       parameters:
@@ -40576,6 +40577,58 @@ components:
         - occupancy
         - showtimeCount
         - hall
+    FormatRevenue:
+      type: object
+      properties:
+        revenue:
+          nullable: false
+          description: Revenue, by the cinema day of the showtime.
+          allOf:
+            - $ref: '#/components/schemas/MoneyResponse'
+        ticketsSold:
+          type: integer
+          nullable: false
+          minimum: 0
+          example: 96
+          description: Tickets sold.
+        seatsOnSale:
+          type: integer
+          nullable: false
+          minimum: 0
+          example: 384
+          description: Seats on sale across the scheduled showtimes.
+        occupancy:
+          type: number
+          nullable: true
+          minimum: 0
+          example: 0.25
+          description: 'Occupancy, a ratio with 4 decimals: 0.4567 is 45.67%: the scheduled showtimes'' tickets ÷ their seats. Null without scheduled showtimes.'
+        showtimeCount:
+          type: integer
+          nullable: false
+          minimum: 0
+          example: 2
+          description: Scheduled showtimes (cancelled ones are left out).
+        format:
+          nullable: false
+          example: imax
+          description: 'The screen format of the showtimes'' halls: `standard` (2D), `vip` (VIP recliners), `imax`, `dolby_atmos`, `4dx`, `screenx` or `max`.'
+          allOf:
+            - $ref: '#/components/schemas/HallFormat'
+        share:
+          type: number
+          nullable: true
+          minimum: 0
+          example: 0.31
+          description: 'This format''s revenue ÷ the period''s revenue, a ratio with 4 decimals: 0.4567 is 45.67%. Null when the period has no revenue.'
+      required:
+        - revenue
+        - ticketsSold
+        - seatsOnSale
+        - occupancy
+        - showtimeCount
+        - format
+        - share
     MethodRevenue:
       type: object
       properties:
@@ -40859,7 +40912,7 @@ components:
           description: Today's cinema date.
         items:
           nullable: false
-          description: Up to 20, soonest first.
+          description: Every one of today's scheduled showtimes in scope that has not ended yet, started ones included (`hasStarted`), soonest first.
           type: array
           items:
             $ref: '#/components/schemas/TonightShowtime'
@@ -40868,101 +40921,11 @@ components:
           nullable: false
           minimum: 0
           example: 26
-          description: Today's scheduled showtimes still to end in scope, beyond the 20 too.
+          description: How many showtimes `items` holds (the list is not capped).
       required:
         - cinemaDate
         - items
         - total
-    AdminOverview:
-      type: object
-      properties:
-        period:
-          nullable: false
-          description: The period.
-          allOf:
-            - $ref: '#/components/schemas/OverviewPeriod'
-        comparison:
-          nullable: false
-          description: What the KPI cards and "VS PREV" compare with.
-          allOf:
-            - $ref: '#/components/schemas/OverviewComparison'
-        theater:
-          nullable: true
-          description: The selected theater; null for all theaters.
-          type: object
-          allOf:
-            - $ref: '#/components/schemas/NamedRef'
-        cinemaDate:
-          type: string
-          format: date
-          nullable: false
-          example: '2026-10-16'
-          description: Today's cinema date.
-        serverTime:
-          type: string
-          format: date-time
-          nullable: false
-          example: '2026-10-16T15:10:00+03:00'
-          description: When the numbers were computed ("Updated 15:10").
-        kpis:
-          nullable: false
-          description: The KPI cards.
-          allOf:
-            - $ref: '#/components/schemas/OverviewKpis'
-        byTheater:
-          nullable: false
-          description: '"Revenue by theater": every theater in scope with a showtime in the period (or revenue in the comparison), highest revenue first.'
-          type: array
-          items:
-            $ref: '#/components/schemas/TheaterRevenue'
-        byHall:
-          nullable: true
-          description: '"Revenue by hall", only with `theaterId`: each hall with a showtime in the period, highest revenue first. Null for all theaters.'
-          type: array
-          items:
-            $ref: '#/components/schemas/HallRevenue'
-        paymentMethods:
-          nullable: false
-          description: '"Payment methods": card, wallet, cash, card terminal, always all four.'
-          type: array
-          items:
-            $ref: '#/components/schemas/MethodRevenue'
-        topMovies:
-          nullable: false
-          description: '"Top movies by revenue": at most 5 movies with a showtime in the period, highest revenue first (then tickets, then title).'
-          type: array
-          items:
-            $ref: '#/components/schemas/MovieRevenue'
-        heatmap:
-          nullable: false
-          description: 'The busy-times heatmap: 35 cells, weekday 1 (Monday) to 7, each with the 5 slots in order.'
-          type: array
-          items:
-            $ref: '#/components/schemas/HeatmapCell'
-        revenueTrend:
-          nullable: false
-          description: '"Revenue · last 30 days": the 30 cinema days ending on `period.dateTo`.'
-          allOf:
-            - $ref: '#/components/schemas/RevenueTrend'
-        tonight:
-          nullable: false
-          description: '"Tonight": today''s showtimes in scope still to end, whatever the period.'
-          allOf:
-            - $ref: '#/components/schemas/TonightList'
-      required:
-        - period
-        - comparison
-        - theater
-        - cinemaDate
-        - serverTime
-        - kpis
-        - byTheater
-        - byHall
-        - paymentMethods
-        - topMovies
-        - heatmap
-        - revenueTrend
-        - tonight
     AlertKind:
       type: string
       enum:
@@ -41120,6 +41083,110 @@ components:
         - failedPayments
         - lowSales
         - hallGap
+    AdminOverview:
+      type: object
+      properties:
+        period:
+          nullable: false
+          description: The period.
+          allOf:
+            - $ref: '#/components/schemas/OverviewPeriod'
+        comparison:
+          nullable: false
+          description: What the KPI cards and "VS PREV" compare with.
+          allOf:
+            - $ref: '#/components/schemas/OverviewComparison'
+        theater:
+          nullable: true
+          description: The selected theater; null for all theaters.
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/NamedRef'
+        cinemaDate:
+          type: string
+          format: date
+          nullable: false
+          example: '2026-10-16'
+          description: Today's cinema date.
+        serverTime:
+          type: string
+          format: date-time
+          nullable: false
+          example: '2026-10-16T15:10:00+03:00'
+          description: When the numbers were computed ("Updated 15:10").
+        kpis:
+          nullable: false
+          description: The KPI cards.
+          allOf:
+            - $ref: '#/components/schemas/OverviewKpis'
+        byTheater:
+          nullable: false
+          description: '"Revenue by theater": every theater in scope with a showtime in the period (or revenue in the comparison), highest revenue first.'
+          type: array
+          items:
+            $ref: '#/components/schemas/TheaterRevenue'
+        byHall:
+          nullable: true
+          description: '"Revenue by hall", only with `theaterId`: each hall with a showtime in the period, highest revenue first. Null for all theaters.'
+          type: array
+          items:
+            $ref: '#/components/schemas/HallRevenue'
+        byFormat:
+          nullable: false
+          description: '"Revenue by format": the period''s showtimes in scope by their hall''s screen format, each format with a showtime, highest revenue first, with its share of the revenue.'
+          type: array
+          items:
+            $ref: '#/components/schemas/FormatRevenue'
+        paymentMethods:
+          nullable: false
+          description: '"Payment methods": card, wallet, cash, card terminal, always all four.'
+          type: array
+          items:
+            $ref: '#/components/schemas/MethodRevenue'
+        topMovies:
+          nullable: false
+          description: '"Top movies by revenue": at most 5 movies with a showtime in the period, highest revenue first (then tickets, then title).'
+          type: array
+          items:
+            $ref: '#/components/schemas/MovieRevenue'
+        heatmap:
+          nullable: false
+          description: 'The busy-times heatmap: 35 cells, weekday 1 (Monday) to 7, each with the 5 slots in order.'
+          type: array
+          items:
+            $ref: '#/components/schemas/HeatmapCell'
+        revenueTrend:
+          nullable: false
+          description: '"Revenue · last 30 days": the 30 cinema days ending on `period.dateTo`.'
+          allOf:
+            - $ref: '#/components/schemas/RevenueTrend'
+        tonight:
+          nullable: false
+          description: '"Tonight": today''s showtimes in scope still to end, whatever the period.'
+          allOf:
+            - $ref: '#/components/schemas/TonightList'
+        needsAttention:
+          nullable: false
+          description: '"Needs attention": the bell''s current alerts (`GET /admin/alerts`) with the caller''s read state, unread first, all of them. With `theaterId`, only that theater''s `low_sales` and `hall_gap` alerts; `failed_payments` is the whole chain''s and shows in every scope.'
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminAlert'
+      required:
+        - period
+        - comparison
+        - theater
+        - cinemaDate
+        - serverTime
+        - kpis
+        - byTheater
+        - byHall
+        - byFormat
+        - paymentMethods
+        - topMovies
+        - heatmap
+        - revenueTrend
+        - tonight
+        - needsAttention
     AdminAlertPage:
       type: object
       properties:

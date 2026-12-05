@@ -1,8 +1,11 @@
 import { ApiProperty, ApiSchema } from '@nestjs/swagger';
 import { MoneyResponse } from '../../../common/money/dto/money-response.dto';
 import { NamedRefResponse } from '../../bookings/dto/booking-showtime.response';
+import { HALL_FORMATS } from '../../halls/enums';
+import type { HallFormat } from '../../halls/types';
 import { PAYMENT_METHODS } from '../../payments/enums';
 import type { PaymentMethod } from '../../payments/types';
+import { AdminAlertResponse } from './admin-alert.response';
 import { COMPARISON_BASES, OVERVIEW_PERIODS, SHOWTIME_SLOTS } from '../enums';
 import type { ComparisonBasis, OverviewPeriodPreset, ShowtimeSlot } from '../types';
 
@@ -357,6 +360,29 @@ export class HallRevenueResponse extends SalesFiguresResponse {
   hall!: NamedRefResponse;
 }
 
+/** A row of "Revenue by format" (PRD A1). */
+@ApiSchema({ name: 'FormatRevenue' })
+export class FormatRevenueResponse extends SalesFiguresResponse {
+  @ApiProperty({
+    enum: HALL_FORMATS,
+    enumName: 'HallFormat',
+    nullable: false,
+    example: 'imax',
+    description:
+      "The screen format of the showtimes' halls: `standard` (2D), `vip` (VIP recliners), `imax`, `dolby_atmos`, `4dx`, `screenx` or `max`.",
+  })
+  format!: HallFormat;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    minimum: 0,
+    example: 0.31,
+    description: `This format's revenue ÷ the period's revenue, ${RATIO_DESCRIPTION}. Null when the period has no revenue.`,
+  })
+  share!: number | null;
+}
+
 /** A row of "Top movies by revenue" (PRD A1). */
 @ApiSchema({ name: 'MovieRevenue' })
 export class MovieRevenueResponse extends SalesFiguresResponse {
@@ -633,7 +659,8 @@ export class TonightListResponse {
     type: () => TonightShowtimeResponse,
     isArray: true,
     nullable: false,
-    description: 'Up to 20, soonest first.',
+    description:
+      "Every one of today's scheduled showtimes in scope that has not ended yet, started ones included (`hasStarted`), soonest first.",
   })
   items!: TonightShowtimeResponse[];
 
@@ -642,7 +669,7 @@ export class TonightListResponse {
     nullable: false,
     minimum: 0,
     example: 26,
-    description: "Today's scheduled showtimes still to end in scope, beyond the 20 too.",
+    description: 'How many showtimes `items` holds (the list is not capped).',
   })
   total!: number;
 }
@@ -707,6 +734,15 @@ export class AdminOverviewResponse {
   byHall!: HallRevenueResponse[] | null;
 
   @ApiProperty({
+    type: () => FormatRevenueResponse,
+    isArray: true,
+    nullable: false,
+    description:
+      '"Revenue by format": the period\'s showtimes in scope by their hall\'s screen format, each format with a showtime, highest revenue first, with its share of the revenue.',
+  })
+  byFormat!: FormatRevenueResponse[];
+
+  @ApiProperty({
     type: () => MethodRevenueResponse,
     isArray: true,
     nullable: false,
@@ -745,4 +781,13 @@ export class AdminOverviewResponse {
     description: '"Tonight": today\'s showtimes in scope still to end, whatever the period.',
   })
   tonight!: TonightListResponse;
+
+  @ApiProperty({
+    type: () => AdminAlertResponse,
+    isArray: true,
+    nullable: false,
+    description:
+      "\"Needs attention\": the bell's current alerts (`GET /admin/alerts`) with the caller's read state, unread first, all of them. With `theaterId`, only that theater's `low_sales` and `hall_gap` alerts; `failed_payments` is the whole chain's and shows in every scope.",
+  })
+  needsAttention!: AdminAlertResponse[];
 }

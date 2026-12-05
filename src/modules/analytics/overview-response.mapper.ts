@@ -3,9 +3,11 @@ import { MoneyResponse } from '../../common/money/dto/money-response.dto';
 import type { Money } from '../../common/money/types';
 import { formatCairoIso } from '../../common/time/time';
 import { NamedRefResponse } from '../bookings/dto/booking-showtime.response';
+import { AlertsResponseMapper } from './alerts-response.mapper';
 import {
   AdminOverviewResponse,
   CountKpiResponse,
+  FormatRevenueResponse,
   HallRevenueResponse,
   HeatmapCellResponse,
   MethodRevenueResponse,
@@ -35,6 +37,8 @@ import type {
 /** Response DTOs of the Overview (U17): times in Cairo ISO, money `{ amount, currency }`. */
 @Injectable()
 export class OverviewResponseMapper {
+  constructor(private readonly alerts: AlertsResponseMapper) {}
+
   overview(overview: Overview): AdminOverviewResponse {
     return Object.assign(new AdminOverviewResponse(), {
       period: Object.assign(new OverviewPeriodResponse(), {
@@ -77,6 +81,13 @@ export class OverviewResponseMapper {
                 ...salesOf(row),
               }),
             ),
+      byFormat: overview.byFormat.map((row) =>
+        Object.assign(new FormatRevenueResponse(), {
+          format: row.format,
+          ...salesOf(row),
+          share: row.share,
+        }),
+      ),
       paymentMethods: overview.paymentMethods.map((row) =>
         Object.assign(new MethodRevenueResponse(), {
           method: row.method,
@@ -116,6 +127,7 @@ export class OverviewResponseMapper {
         items: overview.tonight.items.map(toTonight),
         total: overview.tonight.total,
       }),
+      needsAttention: overview.needsAttention.map((alert) => this.alerts.alert(alert)),
     });
   }
 }

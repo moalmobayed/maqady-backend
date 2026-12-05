@@ -67,7 +67,7 @@ export class ExportsService {
 
   /** `GET /admin/exports/overview.csv`: the figures of `GET /admin/overview` for this query. */
   async overview(staff: StaffPrincipal, query: OverviewQuery): Promise<ExportFile> {
-    const overview = this.overviewResponses.overview(await this.overviews.read(query));
+    const overview = this.overviewResponses.overview(await this.overviews.read(query, staff.id));
     // The Overview is a bounded set of figures, already in memory: one batch.
     const stream = await csvStream([overviewRows(overview)], OVERVIEW_COLUMNS);
     return this.recorded(staff, 'overview', stream, {

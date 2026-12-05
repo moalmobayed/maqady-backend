@@ -6,7 +6,8 @@ import { TestClock } from '../../../support/clock';
 import { registerCustomer } from '../../../support/customer-auth';
 import { bookableShowtime, expectHold } from '../../../support/holds';
 import { RecordingEmailSender } from '../../../support/messaging/recording-email-sender';
-import { bookableFixture, getOverview } from '../../../support/overview-alerts';
+import { bookableFixture, getOverview, listAlerts } from '../../../support/overview-alerts';
+import { setHallSpec } from '../../../support/halls';
 import { cancelShowtime } from '../../../support/showtimes';
 import { signInStaff, staffSession } from '../../../support/staff-auth';
 import { createTestApp } from '../../../support/test-app';
@@ -58,6 +59,7 @@ interface OverviewBody {
   };
   byTheater: { theater: Named }[];
   byHall: unknown[] | null;
+  byFormat: { format: string; revenue: unknown; share: number | null }[];
   paymentMethods: unknown[];
   topMovies: { movie: Named; revenue: unknown; ticketsSold: number }[];
   heatmap: Cell[];
@@ -72,6 +74,7 @@ interface OverviewBody {
     totals: Point[];
     theaters: { theater: Named; points: Point[] }[];
   };
+  needsAttention: { key: string; kind: string; read: boolean }[];
 }
 
 function expectError(response: Response, status: number, code: string): void {
@@ -108,6 +111,7 @@ describe('Admin overview (integration)', () => {
   let theaterX: Named;
   let theaterY: Named;
   let hallX: Named;
+  let theaterYId: number;
   const clock = new TestClock(EARLY);
 
   async function signInAgain(): Promise<void> {
@@ -202,6 +206,9 @@ describe('Admin overview (integration)', () => {
     theaterX = await named('theaters', fixtureX.theaterId);
     theaterY = await named('theaters', s7.theaterId);
     hallX = await named('halls', fixtureX.hallId);
+    // Hall Y1 is IMAX for "Revenue by format"; X1 keeps the default, standard (2D).
+    await setHallSpec(testApp, admin.authorization, s7.hallId, { format: 'imax' });
+    theaterYId = s7.theaterId;
   });
 
   beforeEach(async () => {
@@ -291,6 +298,42 @@ describe('Admin overview (integration)', () => {
         { movieId: fixtureX.movieId, revenue: money(80000), ticketsSold: 4 },
         { movieId: s3.movieId, revenue: money(19000), ticketsSold: 1 },
       ]);
+      expect(
+        body.byFormat.map((row) => ({
+          format: row.format,
+          revenue: row.revenue,
+          share: row.share,
+        })),
+      ).toEqual([
+        { format: 'standard', revenue: money(80000), share: 0.8081 },
+        { format: 'imax', revenue: money(19000), share: 0.1919 },
+      ]);
+    });
+
+    it("embeds the bell's alerts as Needs attention, with the caller's read state", async () => {
+      const { body } = await overview({ period: 'today' });
+      const bell = await listAlerts(testApp, admin.authorization, { limit: 100 });
+      expect(bell.status).toBe(200);
+      const bellKeys = (bell.body as { items: { key: string }[] }).items.map((item) => item.key);
+      expect(body.needsAttention.map((alert) => alert.key).sort()).toEqual([...bellKeys].sort());
+      expect(body.needsAttention.length).toBeGreaterThan(0);
+      expect(body.needsAttention.every((alert) => alert.read === false)).toBe(true);
+
+      const scoped = await overview({ period: 'today', theaterId: theaterX.id });
+      expect(
+        scoped.body.needsAttention.every(
+          (alert) =>
+            alert.kind === 'failed_payments' ||
+            (
+              alert as unknown as {
+                lowSales: { theater: Named } | null;
+                hallGap: { theater: Named } | null;
+              }
+            ).lowSales?.theater.id === theaterX.id ||
+            (alert as unknown as { hallGap: { theater: Named } | null }).hallGap?.theater.id ===
+              theaterX.id,
+        ),
+      ).toBe(true);
     });
 
     it('fills the heatmap by weekday and start-time slot, scheduled showtimes only', async () => {
@@ -448,6 +491,16 @@ describe('Admin overview (integration)', () => {
     expect(body.revenueTrend.theaters.map((line: { theater: Named }) => line.theater)).toEqual([
       theaterX,
     ]);
+  });
+
+  it('names the selected theater on the trend even when it sold nothing in the window', async () => {
+    // Theater Y's first sale is on 5 Oct: the 30 days ending on 4 Oct have none.
+    const { body } = await overview({
+      dateFrom: '2026-10-04',
+      dateTo: '2026-10-04',
+      theaterId: theaterYId,
+    });
+    expect(body.revenueTrend.theaters.map((line) => line.theater)).toEqual([theaterY]);
   });
 
   describe('ranges follow the cinema date', () => {

@@ -3,6 +3,7 @@ import { TransactionContext } from '../../common/database/transaction-context';
 import type { CalendarDate } from '../../common/time/types';
 import type {
   DailyRevenueRow,
+  HallFormatRow,
   MethodSplitRow,
   NamedRow,
   ShowtimeAggregateRow,
@@ -99,14 +100,14 @@ export class OverviewRepository {
   }
 
   /**
-   * "Tonight": up to `limit` scheduled showtimes of `cinemaDate` that end after `now`, soonest
-   * first (then id), with their names, what they sold, and how many match in all.
+   * "Tonight": every scheduled showtime of `cinemaDate` that ends after `now` (started ones
+   * included), soonest first (then id), with their names and what they sold. A cinema day has a
+   * bounded number of showtimes, so the list is not capped.
    */
   async tonight(
     cinemaDate: CalendarDate,
     now: Date,
     theaterId: number | undefined,
-    limit: number,
   ): Promise<TonightRow[]> {
     const scope = theaterScope(theaterId);
     const result = await this.db.executor().raw<{ rows: TonightRow[] }>(
@@ -114,8 +115,7 @@ export class OverviewRepository {
               s.theater_id, t.name AS theater_name, s.hall_id, h.name AS hall_name,
               s.movie_id, m.title AS movie_title,
               COALESCE(SUM(b.seat_count), 0) AS tickets,
-              COALESCE(SUM(b.total_amount), 0) AS revenue,
-              COUNT(*) OVER () AS total_count
+              COALESCE(SUM(b.total_amount), 0) AS revenue
        FROM showtimes AS s
        JOIN theaters AS t ON t.id = s.theater_id
        JOIN halls AS h ON h.id = s.hall_id
@@ -123,9 +123,8 @@ export class OverviewRepository {
        LEFT JOIN bookings AS b ON b.showtime_id = s.id AND b.status = 'confirmed'
        WHERE s.cinema_date = ? AND s.status = 'scheduled' AND s.ends_at > ?${scope.sql}
        GROUP BY s.id, t.name, h.name, m.title
-       ORDER BY s.starts_at, s.id
-       LIMIT ?`,
-      [cinemaDate, now, ...scope.bindings, limit],
+       ORDER BY s.starts_at, s.id`,
+      [cinemaDate, now, ...scope.bindings],
     );
     return result.rows;
   }
@@ -150,6 +149,15 @@ export class OverviewRepository {
     return this.db
       .executor()('halls')
       .select<NamedRow[]>('id', 'name')
+      .whereIn('id', [...ids]);
+  }
+
+  /** The screen formats of these halls (`halls_pkey`), for "Revenue by format". */
+  async hallFormats(ids: readonly number[]): Promise<HallFormatRow[]> {
+    if (ids.length === 0) return [];
+    return this.db
+      .executor()('halls')
+      .select<HallFormatRow[]>('id', 'format')
       .whereIn('id', [...ids]);
   }
 

@@ -2,7 +2,7 @@
 title: Maqady backend — system design
 owner: Mohamed Tarek
 status: Approved — 2026-10-20
-last_verified: 2026-12-04
+last_verified: 2026-12-05
 tags: [architecture, system-design, backend]
 ---
 
@@ -1252,8 +1252,10 @@ Overview and bell (U17, `docs/gh-18-overview-alerts/spec.md`), both after `settl
 most 366 days) and `theaterId` (unknown: `NOT_FOUND`), and answers the five KPI cards with
 `previous` and `change` against `comparison` (a single day against the same weekday last week, a
 longer period against the days before it), `byTheater` (Online / Counter, VS PREV), `byHall`
-(with `theaterId` only), `paymentMethods`, `topMovies` (5), the 35-cell `heatmap`, `revenueTrend`
-(30 cinema days) and `tonight` (20). Its "Needs attention" list is the bell's. `GET /admin/alerts`
+(with `theaterId` only), `byFormat` (by the hall's screen format, with its share),
+`paymentMethods`, `topMovies` (5), the 35-cell `heatmap`, `revenueTrend` (30 cinema days),
+`tonight` (every showtime of today still to end, uncapped) and `needsAttention` (the bell's alerts
+in the same scope, with the caller's read state; `failed_payments` is the chain's in every scope). `GET /admin/alerts`
 (Staff) answers a cursor page of the current alerts (§13.3) with the caller's `read` / `readAt`,
 `total` and `unreadCount`; `POST /admin/alert-reads` (Staff, not strict: marking is naturally
 idempotent) answers `200 { markedCount, unreadCount, total }`.

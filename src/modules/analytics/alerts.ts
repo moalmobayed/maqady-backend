@@ -27,6 +27,15 @@ export function hallGapKey(hallId: number, cinemaDate: CalendarDate): string {
   return `hall-gap:${hallId}:${cinemaDate}`;
 }
 
+/**
+ * Whether an alert belongs in one theater's view: a low-sales or hall-gap alert of that theater,
+ * or the failed-payments alert, which is the chain's and shows in every scope.
+ */
+export function inTheater(alert: Alert, theaterId: number): boolean {
+  const theater = alert.lowSales?.theater ?? alert.hallGap?.theater;
+  return theater === undefined || theater.id === theaterId;
+}
+
 /** The `failed-payments` alert of today, or none when nothing failed. */
 export function failedPaymentsAlert(cinemaDate: CalendarDate, count: number): Alert | null {
   if (count === 0) return null;

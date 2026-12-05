@@ -2,6 +2,7 @@ import {
   comparisonDatesOf,
   datesBetween,
   figuresOf,
+  formatRevenueOf,
   hallRevenueOf,
   heatmapOf,
   kpisOf,
@@ -278,6 +279,41 @@ describe('Overview folds', () => {
     });
   });
 
+  describe('formatRevenueOf', () => {
+    it("groups by the hall's format, highest revenue first, with each format's share", () => {
+      const formats = new Map([
+        [30, 'standard' as const],
+        [31, 'imax' as const],
+        [32, 'standard' as const],
+        [33, 'vip' as const],
+      ]);
+      const result = formatRevenueOf(
+        [
+          showtime({ showtime_id: 1, hall_id: 30, revenue: 20000, tickets: 2 }),
+          showtime({ showtime_id: 2, hall_id: 32, revenue: 10000, tickets: 1 }),
+          showtime({ showtime_id: 3, hall_id: 31, revenue: 50000, tickets: 2 }),
+          showtime({ showtime_id: 4, hall_id: 33, revenue: 0, tickets: 0 }),
+          showtime({ showtime_id: 5, hall_id: 99, revenue: 70000, tickets: 3 }),
+        ],
+        formats,
+      );
+      expect(result.map((row) => [row.format, row.revenue.amount, row.showtimeCount])).toEqual([
+        ['imax', 50000, 1],
+        ['standard', 30000, 2],
+        ['vip', 0, 1],
+      ]);
+      // Shares are of the whole period, the showtime of an unknown hall included.
+      expect(result.map((row) => row.share)).toEqual([0.3333, 0.2, 0]);
+    });
+
+    it('lists nothing without showtimes, and null shares without revenue', () => {
+      expect(formatRevenueOf([], new Map())).toEqual([]);
+      expect(
+        formatRevenueOf([showtime({ hall_id: 30 })], new Map([[30, 'imax' as const]]))[0]!.share,
+      ).toBeNull();
+    });
+  });
+
   describe('paymentMethodsOf', () => {
     it('lists all four methods with their shares, summed over theaters', () => {
       expect(
@@ -374,7 +410,6 @@ describe('Overview folds', () => {
         movie_title: 'The Nile Light',
         tickets: 3,
         revenue: 57000,
-        total_count: 1,
       };
       expect(tonightShowtimeOf(row, new Date('2026-10-10T19:29:59+03:00'))).toMatchObject({
         hasStarted: false,
