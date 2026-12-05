@@ -11,6 +11,7 @@ import { RecordingEmailSender } from '../../../support/messaging/recording-email
 import { listAlerts, markAlertsRead } from '../../../support/overview-alerts';
 import { cancelShowtime, scheduleShowtime } from '../../../support/showtimes';
 import { signInStaff, staffSession } from '../../../support/staff-auth';
+import { setTheaterStatus } from '../../../support/theaters';
 import { createTestApp } from '../../../support/test-app';
 import type { BookableShowtimeFixture, StaffSession, TestApp } from '../../../support/types';
 
@@ -321,6 +322,18 @@ describe('Admin alerts (integration)', () => {
     // A cancelled showtime fills nothing: the gap is back (and the other tests keep their gaps).
     await cancelShowtime(testApp, admin, filler.id);
     expect(alertOf(await bell(admin), gapKey())!.hallGap!.dates).toEqual(GAP_DATES);
+  });
+
+  it('raises nothing about a theater whose sales are paused, and again once it reopens', async () => {
+    expect(keysOf(await bell(admin))).toEqual(expect.arrayContaining([lowKey(), gapKey()]));
+    await setTheaterStatus(testApp, admin.authorization, first.theaterId, 'sales_paused');
+    try {
+      const paused = keysOf(await bell(admin));
+      expect(paused.filter((key) => key.includes(`theater-${first.theaterId}:`))).toEqual([]);
+    } finally {
+      await setTheaterStatus(testApp, admin.authorization, first.theaterId, 'active');
+    }
+    expect(keysOf(await bell(admin))).toEqual(expect.arrayContaining([lowKey(), gapKey()]));
   });
 
   it('pages over the current alerts with the counts of the whole list', async () => {

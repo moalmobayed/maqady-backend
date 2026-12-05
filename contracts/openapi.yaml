@@ -28489,8 +28489,8 @@ paths:
         Staff (box office or admin): the Notifications panel and the bell's badge (`unreadCount`). Alerts are computed now from the stored facts, after settling due slow payments; none is raised by a timer, so a condition that no longer holds is simply not listed.
 
         - `failed_payments`: online payments (card, wallet) declined or closed at the wallet on today's cinema day, one alert with the count. Key `failed-payments:<cinemaDate>:<count>`: another failure makes a new key, unread again.
-        - `low_sales`: one per theater, for its showtimes later today (not started yet) under 35% sold (Confirmed seats ÷ seats); `lowSales.showtimes` lists them soonest first, and the single-showtime fields are the soonest. Key `low-sales:theater-<theaterId>:<cinemaDate>`.
-        - `hall_gap`: one per theater, for its active halls with no scheduled showtime on a cinema day of the next 7 (today included) when the theater is open. The alert is about the theater's first such day (`cinemaDate`, `hallGap.halls`); `hallGap.dates` lists every gap day. Key `hall-gap:theater-<theaterId>:<cinemaDate>`.
+        - `low_sales`: one per active theater (none while its sales are paused), for its showtimes later today (not started yet) under 35% sold (Confirmed seats ÷ seats); `lowSales.showtimes` lists them soonest first, and the single-showtime fields are the soonest. Key `low-sales:theater-<theaterId>:<cinemaDate>`.
+        - `hall_gap`: one per active theater, for its active halls with no scheduled showtime on a cinema day of the next 7 (today included) when the theater is open. The alert is about the theater's first such day (`cinemaDate`, `hallGap.halls`); `hallGap.dates` lists every gap day. Key `hall-gap:theater-<theaterId>:<cinemaDate>`.
 
         The same condition always has the same key, so it is listed once, for every staff member alike. `read` is the signed-in member's own: marking keys read (`POST /admin/alert-reads`) changes nobody else's badge. Unread first, then by kind and time; cursor-paged over the current list, with `total` and `unreadCount` for the whole list.
       operationId: listAlerts

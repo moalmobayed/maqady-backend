@@ -35,7 +35,8 @@ export class AlertsRepository {
   }
 
   /**
-   * The scheduled showtimes of `cinemaDate` that start after `now` with fewer than
+   * The scheduled showtimes of `cinemaDate` at an active theater (one with sales paused cannot
+   * sell, so its empty seats need no one's attention) that start after `now` with fewer than
    * `thresholdPercent` of their seats in Confirmed bookings, soonest first, with their names
    * (`idx_showtimes_cinema_date_starts_at`, `idx_bookings_showtime_id_status`).
    */
@@ -55,6 +56,7 @@ export class AlertsRepository {
        JOIN movies AS m ON m.id = s.movie_id
        LEFT JOIN bookings AS b ON b.showtime_id = s.id AND b.status = 'confirmed'
        WHERE s.cinema_date = ? AND s.status = 'scheduled' AND s.starts_at > ?
+         AND t.status = 'active'
        GROUP BY s.id, t.name, h.name, m.title
        HAVING COALESCE(SUM(b.seat_count), 0) * 100 < ? * s.seat_capacity
        ORDER BY s.starts_at, s.id`,
