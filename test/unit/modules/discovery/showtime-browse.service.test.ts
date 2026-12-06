@@ -49,7 +49,13 @@ function showtime(
 }
 
 function theater(id: number, name: string): TheaterDetails {
-  return { id, name, district: `District ${id}`, city: 'Cairo' } as TheaterDetails;
+  return {
+    id,
+    name,
+    district: `District ${id}`,
+    city: 'Cairo',
+    status: 'active',
+  } as TheaterDetails;
 }
 
 function movieRef(id: number, status: MovieRef['status']): MovieRef {
@@ -83,7 +89,7 @@ describe('ShowtimeBrowseService', () => {
     Pick<ShowtimeReadService, 'listScheduled' | 'movieDatesScheduled' | 'nextScheduledPerMovie'>
   >;
   let theaters: jest.Mocked<
-    Pick<TheaterReadService, 'listActive' | 'listActiveIds' | 'findActive'>
+    Pick<TheaterReadService, 'listActive' | 'listActiveIds' | 'findPublished'>
   >;
   let catalog: jest.Mocked<Pick<CatalogReadService, 'findMoviesByIds' | 'findPublicMoviesByIds'>>;
   let clock: TestClock;
@@ -104,7 +110,7 @@ describe('ShowtimeBrowseService', () => {
           theater(3, 'Heliopolis'),
         ]),
       listActiveIds: jest.fn().mockResolvedValue([1, 2, 3]),
-      findActive: jest.fn().mockResolvedValue(theater(1, 'Zamalek')),
+      findPublished: jest.fn().mockResolvedValue(theater(1, 'Zamalek')),
     };
     catalog = {
       findMoviesByIds: jest.fn().mockResolvedValue(new Map([[7, movieRef(7, 'now_showing')]])),
@@ -261,10 +267,21 @@ describe('ShowtimeBrowseService', () => {
   });
 
   describe('theaterShowtimes', () => {
-    it('is NOT_FOUND unless the theater is active', async () => {
-      theaters.findActive.mockResolvedValue(null);
+    it('lists no movies on any day at a paused theater, without reading showtimes', async () => {
+      theaters.findPublished.mockResolvedValue({
+        ...theater(1, 'Zamalek'),
+        status: 'sales_paused',
+      });
+      const view = await service.theaterShowtimes(1);
+      expect(view.days).toHaveLength(7);
+      expect(view.days.every((day) => day.movies.length === 0)).toBe(true);
+      expect(reads.listScheduled).not.toHaveBeenCalled();
+    });
+
+    it('is NOT_FOUND for a draft or unknown theater', async () => {
+      theaters.findPublished.mockResolvedValue(null);
       expect((await rejection(service.theaterShowtimes(9))).code).toBe('NOT_FOUND');
-      expect(theaters.findActive).toHaveBeenCalledWith(9);
+      expect(theaters.findPublished).toHaveBeenCalledWith(9);
     });
 
     it('reads the 7 cinema days of the theater, movies by their first showtime, Now showing only', async () => {

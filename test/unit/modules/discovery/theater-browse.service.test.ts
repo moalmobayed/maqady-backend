@@ -78,7 +78,7 @@ describe('TheaterBrowseService', () => {
     nextOpensAt: null,
   };
   const closed: OpenState = { isOpen: false, closesAt: null, nextOpensAt: NOW };
-  let reads: jest.Mocked<Pick<TheaterReadService, 'listActive' | 'findActive'>>;
+  let reads: jest.Mocked<Pick<TheaterReadService, 'listPublished' | 'findPublished'>>;
   let hours: jest.Mocked<
     Pick<TheaterHoursService, 'openStates' | 'hoursFor' | 'weeklyHours' | 'specialDates'>
   >;
@@ -94,8 +94,8 @@ describe('TheaterBrowseService', () => {
       theater(3, 'Heliopolis', ['free_parking'], false),
     ];
     reads = {
-      listActive: jest.fn().mockResolvedValue(theaters),
-      findActive: jest.fn().mockResolvedValue(null),
+      listPublished: jest.fn().mockResolvedValue(theaters),
+      findPublished: jest.fn().mockResolvedValue(null),
     };
     hours = {
       openStates: jest
@@ -149,7 +149,7 @@ describe('TheaterBrowseService', () => {
   });
 
   it('asks nothing more when there is no active theater', async () => {
-    reads.listActive.mockResolvedValue([]);
+    reads.listPublished.mockResolvedValue([]);
     expect(await service.cardsAt(NOW)).toEqual([]);
     expect(hours.openStates).not.toHaveBeenCalled();
   });
@@ -188,9 +188,9 @@ describe('TheaterBrowseService', () => {
       expect((await service.list({ openNow: true }, page)).totalHalls).toBe(8);
       // Parking: Heliopolis (free) and Zamalek (valet); street parking does not count.
       expect((await service.list({ parking: true }, page)).totalHalls).toBe(8);
-      reads.listActive.mockResolvedValue([theater(2, 'downtown', ['street_parking'])]);
+      reads.listPublished.mockResolvedValue([theater(2, 'downtown', ['street_parking'])]);
       expect((await service.list({ parking: true }, page)).totalHalls).toBe(0);
-      reads.listActive.mockResolvedValue([]);
+      reads.listPublished.mockResolvedValue([]);
       expect(await service.list({}, page)).toMatchObject({ items: [], total: 0, totalHalls: 0 });
     });
 
@@ -204,14 +204,14 @@ describe('TheaterBrowseService', () => {
     });
 
     it('returns the postal code and the WhatsApp number on the theater page', async () => {
-      reads.findActive.mockResolvedValue(theater(1, 'Zamalek'));
+      reads.findPublished.mockResolvedValue(theater(1, 'Zamalek'));
       const view = await service.find(1);
       expect(view.postalCode).toBe('11211');
       expect(view.whatsapp).toBe('+201001234510');
     });
 
     it('hides the WhatsApp number, not the postal code, when the theater hides its contacts', async () => {
-      reads.findActive.mockResolvedValue(theater(3, 'Heliopolis', [], false));
+      reads.findPublished.mockResolvedValue(theater(3, 'Heliopolis', [], false));
       const view = await service.find(3);
       expect(view.whatsapp).toBeNull();
       expect(view.postalCode).toBe('11213');
@@ -221,11 +221,11 @@ describe('TheaterBrowseService', () => {
   describe('find', () => {
     it('is NOT_FOUND unless the theater is active', async () => {
       expect((await rejection(service.find(9))).code).toBe('NOT_FOUND');
-      expect(reads.findActive).toHaveBeenCalledWith(9);
+      expect(reads.findPublished).toHaveBeenCalledWith(9);
     });
 
     it('lists the special dates of today and the 6 cinema days after', async () => {
-      reads.findActive.mockResolvedValue(theater(1, 'Zamalek'));
+      reads.findPublished.mockResolvedValue(theater(1, 'Zamalek'));
       await service.find(1);
       expect(hours.specialDates).toHaveBeenCalledWith([1], '2026-10-16', '2026-10-22');
     });
@@ -240,7 +240,7 @@ describe('TheaterBrowseService', () => {
           seatCount: 186,
           wheelchairCount: 4,
         }) as HallSummary;
-      reads.findActive.mockResolvedValue(theater(1, 'Zamalek'));
+      reads.findPublished.mockResolvedValue(theater(1, 'Zamalek'));
       hallReads.listByTheaters.mockResolvedValue(
         new Map([[1, [hall(4, 'Hall 1'), hall(2, 'Hall 2')]]]),
       );
@@ -252,7 +252,7 @@ describe('TheaterBrowseService', () => {
     });
 
     it('has no halls and a zero count for a theater without active halls', async () => {
-      reads.findActive.mockResolvedValue(theater(1, 'Zamalek'));
+      reads.findPublished.mockResolvedValue(theater(1, 'Zamalek'));
       hallReads.listByTheaters.mockResolvedValue(new Map());
       const view = await service.find(1);
       expect(view.halls).toEqual([]);
@@ -260,12 +260,12 @@ describe('TheaterBrowseService', () => {
     });
 
     it('hides phones and email when the theater hides its contacts', async () => {
-      reads.findActive.mockResolvedValue(theater(3, 'Heliopolis', [], false));
+      reads.findPublished.mockResolvedValue(theater(3, 'Heliopolis', [], false));
       const view = await service.find(3);
       expect(view.phones).toEqual([]);
       expect(view.email).toBeNull();
       expect(view.mainPhone).toBeNull();
-      reads.findActive.mockResolvedValue(theater(1, 'Zamalek'));
+      reads.findPublished.mockResolvedValue(theater(1, 'Zamalek'));
       const shown = await service.find(1);
       expect(shown.phones).toHaveLength(2);
       expect(shown.email).toBe('t1@maqady.example');

@@ -142,10 +142,11 @@ describe('The home page ticker (showtimes)', () => {
     expect(saturday).toBe(today);
   });
 
-  it('counts the active halls on the cinema cards', async () => {
+  it('counts the active halls on the cinema cards, the paused theater listed too', async () => {
     const body = await home();
     expect(body.cinemas.map((card) => [card.id, card.hallCount])).toEqual([
       [world.theaters.downtown, 1],
+      [world.theaters.paused, 1],
       [world.theaters.zamalek, 1],
     ]);
   });

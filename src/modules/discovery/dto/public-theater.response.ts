@@ -299,6 +299,13 @@ export class PublicTheaterResponse {
   specialDates!: SpecialDateResponse[];
 
   @ApiProperty({
+    example: true,
+    description:
+      'Whether the theater sells tickets now: false while its sales are paused (it stays listed, with no showtimes to book).',
+  })
+  salesOpen!: boolean;
+
+  @ApiProperty({
     type: 'integer',
     minimum: 0,
     example: 6,

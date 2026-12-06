@@ -93,18 +93,19 @@ export class ShowtimeBrowseService {
 
   /**
    * `GET /theaters/{id}/showtimes`: the 7 cinema days from today's, or only `date`; movies by
-   * their first showtime of the day, then movie id. A date outside the 7 days has no movies; a theater
-   * that isn't `active` is `NOT_FOUND`.
+   * their first showtime of the day, then movie id. A date outside the 7 days has no movies, nor
+   * has any day at a theater whose sales are paused; a draft or unknown theater is `NOT_FOUND`.
    */
   async theaterShowtimes(theaterId: number, date?: CalendarDate): Promise<TheaterShowtimesView> {
     const now = this.clock.now();
     const today = cinemaDateOf(now);
-    const theater = await this.theaters.findActive(theaterId);
+    const theater = await this.theaters.findPublished(theaterId);
     if (!theater) throw new AppError('NOT_FOUND');
 
     const window = cinemaDatesFrom(today, SHOWTIME_DAYS);
     const dates = date === undefined ? window : [date];
-    const readable = dates.filter((cinemaDate) => window.includes(cinemaDate));
+    const readable =
+      theater.status === 'active' ? dates.filter((cinemaDate) => window.includes(cinemaDate)) : [];
     let listed: PublicShowtimeView[] = [];
     let movies = new Map<number, MovieSummary>();
     if (readable.length > 0) {

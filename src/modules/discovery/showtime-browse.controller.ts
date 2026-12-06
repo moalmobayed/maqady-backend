@@ -50,7 +50,7 @@ export class ShowtimeBrowseController {
   @Get('theaters/:id/showtimes')
   @ApiOperation({
     summary: "A theater's showtimes over 7 cinema days, or one",
-    description: `${PUBLIC_READ_NOTE}\n\n${ID_OR_SLUG_NOTE}\n\n${SHOWTIME_LIST_NOTE}\n\nThe 7 cinema days from today's, or only \`date\`; each day lists its movies (as cards) by their first showtime, each with its time chips. A \`date\` outside those 7 days answers that day with no movies; a malformed one is \`400 VALIDATION_FAILED\`. A draft, a paused or an unknown theater is \`404 NOT_FOUND\`.`,
+    description: `${PUBLIC_READ_NOTE}\n\n${ID_OR_SLUG_NOTE}\n\n${SHOWTIME_LIST_NOTE}\n\nThe 7 cinema days from today's, or only \`date\`; each day lists its movies (as cards) by their first showtime, each with its time chips. A \`date\` outside those 7 days answers that day with no movies; a malformed one is \`400 VALIDATION_FAILED\`. A theater whose sales are paused answers every day with no movies; a draft or an unknown theater is \`404 NOT_FOUND\`.`,
   })
   @ApiOkResponse({
     type: TheaterShowtimesResponse,

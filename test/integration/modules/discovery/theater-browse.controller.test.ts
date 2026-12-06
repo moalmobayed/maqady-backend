@@ -98,7 +98,8 @@ describe('The public theater reads', () => {
       showContactsPublic: false,
     });
     theater.draft = await createTheater(testApp, admin.authorization, { name: 'Maqady Draft' });
-    theater.paused = await activeTheater('Maqady Paused', everyDay('12:00', '01:00'));
+    // Named to sort last, so the other cards keep their places.
+    theater.paused = await activeTheater('Paused Maqady', everyDay('12:00', '01:00'));
     await setTheaterStatus(testApp, admin.authorization, theater.paused, 'sales_paused');
 
     expectStatus(
@@ -173,7 +174,7 @@ describe('The public theater reads', () => {
   });
 
   describe('GET /theaters', () => {
-    it('lists every active theater alphabetically, ignoring case, with its hours and location', async () => {
+    it('lists every active and paused theater alphabetically, ignoring case, with its hours and location', async () => {
       const response = expectStatus(await get('/theaters'), 200);
       expect(response.headers['cache-control']).toBe('public, max-age=60');
       const { items, total, nextCursor } = response.body;
@@ -182,8 +183,17 @@ describe('The public theater reads', () => {
         theater.heliopolis,
         theater.hidden,
         theater.zamalek,
+        theater.paused,
       ]);
-      expect(total).toBe(4);
+      expect(total).toBe(5);
+      // Every card says whether the theater sells tickets now; the draft is never listed.
+      expect((items as { salesOpen: boolean }[]).map((item) => item.salesOpen)).toEqual([
+        true,
+        true,
+        true,
+        true,
+        false,
+      ]);
       expect(nextCursor).toBeNull();
       const zamalek = items[3];
       expect(zamalek).toMatchObject({
@@ -246,7 +256,7 @@ describe('The public theater reads', () => {
         theater.heliopolis,
         theater.zamalek,
       ]);
-      expect((await ok<PublicTheaterPageResponse>('/theaters?parking=false')).total).toBe(4);
+      expect((await ok<PublicTheaterPageResponse>('/theaters?parking=false')).total).toBe(5);
       expect((await get('/theaters?parking=yes')).status).toBe(400);
     });
 
@@ -256,9 +266,9 @@ describe('The public theater reads', () => {
       const second = await ok<PublicTheaterPageResponse>(
         `/theaters?limit=3&cursor=${first.nextCursor}`,
       );
-      expect(idsOf(second.items)).toEqual([theater.zamalek]);
+      expect(idsOf(second.items)).toEqual([theater.zamalek, theater.paused]);
       expect(second.nextCursor).toBeNull();
-      expect(second.total).toBe(4);
+      expect(second.total).toBe(5);
     });
 
     it('costs the same number of queries for one theater and for four', async () => {
@@ -347,8 +357,17 @@ describe('The public theater reads', () => {
       expect(body.email).toBeNull();
     });
 
-    it('is NOT_FOUND for a draft, a paused or an unknown theater', async () => {
-      for (const id of [theater.draft, theater.paused, 999999]) {
+    it("returns a paused theater's page with salesOpen false, an active one's with true", async () => {
+      const paused = await ok<PublicTheaterResponse>(`/theaters/${theater.paused}`);
+      expect(paused).toMatchObject({ id: theater.paused, name: 'Paused Maqady', salesOpen: false });
+      expect(paused.halls).toHaveLength(1);
+      expect((await ok<PublicTheaterResponse>(`/theaters/${theater.zamalek}`)).salesOpen).toBe(
+        true,
+      );
+    });
+
+    it('is NOT_FOUND for a draft or an unknown theater', async () => {
+      for (const id of [theater.draft, 999999]) {
         const response = await get(`/theaters/${id}`);
         expect({ id, status: response.status, code: response.body.error.code }).toEqual({
           id,
@@ -420,6 +439,7 @@ describe('The public theater reads', () => {
         [theater.heliopolis, null],
         [theater.hidden, '11757'],
         [theater.zamalek, '11211'],
+        [theater.paused, null],
       ]);
       const hidden = items[2]!;
       // The facility order of the list, prayer room last; the postal code even with contacts hidden.
@@ -440,16 +460,16 @@ describe('The public theater reads', () => {
 
     it('returns totalHalls, the active halls of every matching theater, the same on every page', async () => {
       const pages = await everyPage('');
-      expect(pages).toHaveLength(4);
+      expect(pages).toHaveLength(5);
       const cards = pages.flatMap((page) => page.items);
-      // Zamalek 2 (its draft and retired halls left out), the three others 1 each; the paused
-      // theater's hall is not counted.
-      expect(cards.map((card) => card.hallCount)).toEqual([1, 1, 1, 2]);
+      // Zamalek 2 (its draft and retired halls left out), the four others 1 each, the paused
+      // theater's included.
+      expect(cards.map((card) => card.hallCount)).toEqual([1, 1, 1, 2, 1]);
       const sum = cards.reduce((total, card) => total + card.hallCount, 0);
-      expect(sum).toBe(5);
-      expect(pages.map((page) => page.totalHalls)).toEqual([5, 5, 5, 5]);
-      expect(pages.map((page) => page.total)).toEqual([4, 4, 4, 4]);
-      expect((await ok<PublicTheaterPageResponse>('/theaters')).totalHalls).toBe(5);
+      expect(sum).toBe(6);
+      expect(pages.map((page) => page.totalHalls)).toEqual([6, 6, 6, 6, 6]);
+      expect(pages.map((page) => page.total)).toEqual([5, 5, 5, 5, 5]);
+      expect((await ok<PublicTheaterPageResponse>('/theaters')).totalHalls).toBe(6);
     });
 
     it('follows the filters: parking, and openNow at the Clock', async () => {

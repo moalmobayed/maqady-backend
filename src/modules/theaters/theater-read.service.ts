@@ -5,6 +5,7 @@ import { MediaService } from '../media/media.service';
 import { TheaterPhotosRepository } from './theater-photos.repository';
 import { TheaterChildren, toTheaterSummary } from './theater-rows';
 import { TheatersRepository } from './theaters.repository';
+import { PUBLISHED_THEATER_STATUSES } from './theaters.constants';
 import type { TheaterDetails, TheaterRow, TheaterSummary } from './types';
 
 /**
@@ -12,8 +13,9 @@ import type { TheaterDetails, TheaterRow, TheaterSummary } from './types';
  *
  * - U5 and U7 call `lockForShare()` first in their write transactions, so a theater write
  *   (publish, hours, prices) and their hall or showtime write never interleave;
- * - U8 lists and shows `active` theaters with `listActive()`, `findActive()` and
- *   `findActiveByIds()`.
+ * - U8 lists and shows published theaters (`active` and `sales_paused`) with
+ *   `listPublished()` and `findPublished()`, and the selling ones with `listActive()`,
+ *   `findActive()` and `findActiveByIds()`.
  *
  * Every read of many theaters costs a fixed number of queries: the theaters, then their phones,
  * facilities and photos, and one image query for every cover and photo.
@@ -64,7 +66,23 @@ export class TheaterReadService {
     return (await this.theaters.listByStatus('active')).map((row) => row.id);
   }
 
-  /** An `active` theater; null for a draft, a paused or a missing one (U8: theater page). */
+  /**
+   * Every published theater, `active` or `sales_paused`, by name (U8: theater list, home page
+   * cinemas, which show a paused theater as not selling). Never a draft.
+   */
+  async listPublished(): Promise<readonly TheaterDetails[]> {
+    return this.detailsOf(await this.theaters.listByStatus(PUBLISHED_THEATER_STATUSES));
+  }
+
+  /** A published theater (`active` or `sales_paused`); null for a draft or a missing one (U8: theater page). */
+  async findPublished(id: number): Promise<TheaterDetails | null> {
+    const [row] = await this.theaters.findByIdsWithStatus([id], PUBLISHED_THEATER_STATUSES);
+    if (!row) return null;
+    const [details] = await this.detailsOf([row]);
+    return details ?? null;
+  }
+
+  /** An `active` theater; null for a draft, a paused or a missing one. */
   async findActive(id: number): Promise<TheaterDetails | null> {
     const [row] = await this.theaters.findByIdsWithStatus([id], 'active');
     if (!row) return null;

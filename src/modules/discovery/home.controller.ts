@@ -30,9 +30,9 @@ export class HomeController {
       '- `genres`: every genre, alphabetical, with how many Now showing and Coming soon movies it has. Hide genres with `movieCount: 0` if you like.',
       '- `nowShowing`: up to 12 Now showing movies, newest release first, plus the `total` for "View all".',
       '- `comingSoon`: up to 12 Coming soon movies, soonest release first, plus the `total`.',
-      '- `cinemas`: every theater open for sales, alphabetical, with its open state at `serverTime` (judged by the cinema day, 06:00 to 06:00). `mainPhone` is null when the theater hides its contacts; `hallCount` counts its active halls.',
+      '- `cinemas`: every published theater, alphabetical, `salesOpen` false for one whose sales are paused (shown, not selling), with its open state at `serverTime` (judged by the cinema day, 06:00 to 06:00). `mainPhone` is null when the theater hides its contacts; `hallCount` counts its active halls.',
       '',
-      'Drafts, archived movies and theaters that are drafts or have sales paused never appear. Responses may be cached for 60 seconds (`Cache-Control: public, max-age=60`).',
+      'Drafts, archived movies and draft theaters never appear. Responses may be cached for 60 seconds (`Cache-Control: public, max-age=60`).',
     ].join('\n'),
   })
   @ApiOkResponse({

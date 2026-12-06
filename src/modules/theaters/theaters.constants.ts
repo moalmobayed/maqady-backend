@@ -77,3 +77,9 @@ export const TEXT_LIMITS = {
   specialDateLabel: { min: 1, max: 80 },
   photoCaption: { min: 1, max: 120 },
 } as const;
+
+/**
+ * The statuses customers can see a theater in: `active` (selling) and `sales_paused` (listed,
+ * not selling). A draft is never public.
+ */
+export const PUBLISHED_THEATER_STATUSES: readonly TheaterStatus[] = ['active', 'sales_paused'];

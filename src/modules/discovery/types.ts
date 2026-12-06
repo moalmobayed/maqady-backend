@@ -133,13 +133,15 @@ export interface TheaterCardView {
   readonly cover: StoredImage | null;
   readonly openState: OpenState;
   readonly mainPhone: TheaterPhone | null;
+  /** True for an `active` theater; false while its sales are paused (listed, not selling). */
+  readonly salesOpen: boolean;
   readonly hallCount: number;
   readonly facilities: readonly Facility[];
   readonly today: CinemaDateHours;
   readonly weeklyHours: readonly DayHours[];
 }
 
-/** An active theater's page (PRD C5). Phones and email are empty when contacts are hidden. */
+/** A published theater's page (PRD C5): active, or paused with `salesOpen` false. Phones and email are empty when contacts are hidden. */
 export interface PublicTheaterView extends TheaterCardView {
   readonly transitInfo: string | null;
   readonly parkingInfo: string | null;

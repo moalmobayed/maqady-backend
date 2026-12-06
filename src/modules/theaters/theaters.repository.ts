@@ -112,24 +112,27 @@ export class TheatersRepository {
     return row?.count ?? 0;
   }
 
-  /** Every theater in `status`, by name then id. */
-  async listByStatus(status: TheaterStatus): Promise<TheaterRow[]> {
+  /** Every theater in `status` (or any of these statuses), by name then id. */
+  async listByStatus(status: TheaterStatus | readonly TheaterStatus[]): Promise<TheaterRow[]> {
     return this.theaters()
       .select<TheaterRow[]>(THEATER_COLUMNS)
-      .where({ status })
+      .whereIn('status', typeof status === 'string' ? [status] : [...status])
       .orderBy([
         { column: 'name', order: 'asc' },
         { column: 'id', order: 'asc' },
       ]);
   }
 
-  /** The theaters in `status` among `ids`. */
-  async findByIdsWithStatus(ids: readonly number[], status: TheaterStatus): Promise<TheaterRow[]> {
+  /** The theaters in `status` (or any of these statuses) among `ids`. */
+  async findByIdsWithStatus(
+    ids: readonly number[],
+    status: TheaterStatus | readonly TheaterStatus[],
+  ): Promise<TheaterRow[]> {
     if (ids.length === 0) return [];
     return this.theaters()
       .select<TheaterRow[]>(THEATER_COLUMNS)
       .whereIn('id', [...ids])
-      .where({ status });
+      .whereIn('status', typeof status === 'string' ? [status] : [...status]);
   }
 
   async update(id: number, changes: TheaterRowUpdate): Promise<TheaterRow> {

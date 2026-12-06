@@ -456,7 +456,7 @@ components:
         height: { type: integer }
     TheaterCard:
       type: object
-      required: [id, name, district, city, address, cover, openState, mainPhone, hallCount, facilities]
+      required: [id, name, district, city, address, cover, openState, mainPhone, salesOpen, hallCount, facilities]
       properties:
         id: { type: integer }
         slug:
@@ -489,6 +489,9 @@ components:
           nullable: true
           allOf:
             - $ref: '#/components/schemas/Phone'
+        salesOpen:
+          type: boolean
+          description: False while the theater's sales are paused (listed, not selling).
         hallCount: { type: integer, minimum: 0 }
         facilities:
           type: array

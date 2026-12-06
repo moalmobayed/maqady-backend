@@ -296,8 +296,18 @@ describe('The public showtime lists', () => {
       }
     });
 
-    it('is NOT_FOUND for a draft, a paused or an unknown theater', async () => {
-      for (const id of [world.theaters.draft, world.theaters.paused, 999999]) {
+    it('lists no movies at a paused theater, whatever it has scheduled', async () => {
+      const body = expectStatus(
+        await get(`/theaters/${world.theaters.paused}/showtimes`),
+        200,
+      ).body;
+      expect(body.theaterId).toBe(world.theaters.paused);
+      expect(body.days).toHaveLength(7);
+      expect((body.days as { movies: unknown[] }[]).flatMap((day) => day.movies)).toEqual([]);
+    });
+
+    it('is NOT_FOUND for a draft or an unknown theater', async () => {
+      for (const id of [world.theaters.draft, 999999]) {
         const response = await get(`/theaters/${id}/showtimes`);
         expect({ id, status: response.status, code: response.body.error.code }).toEqual({
           id,

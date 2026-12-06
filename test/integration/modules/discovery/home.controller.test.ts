@@ -272,7 +272,7 @@ describe('GET /home', () => {
     );
   });
 
-  it('never shows a draft or an archived movie, nor a draft or paused theater', async () => {
+  it('never shows a draft or an archived movie, nor a draft theater; a paused one is shown not selling', async () => {
     const body = await home();
     const movieIds = [
       ...body.featured.map((slide: { movie: { id: number } }) => slide.movie.id),
@@ -280,9 +280,12 @@ describe('GET /home', () => {
       ...body.comingSoon.items.map((card: Card) => card.id),
     ];
     for (const hidden of ids.hidden) expect(movieIds).not.toContain(hidden);
-    expect(body.cinemas.map((card: { id: number }) => card.id)).toEqual([
-      theaters.hidden,
-      theaters.zamalek,
+    expect(
+      body.cinemas.map((card: { id: number; salesOpen: boolean }) => [card.id, card.salesOpen]),
+    ).toEqual([
+      [theaters.hidden, true],
+      [theaters.paused, false],
+      [theaters.zamalek, true],
     ]);
   });
 

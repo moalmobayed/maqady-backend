@@ -16463,9 +16463,9 @@ paths:
         - `genres`: every genre, alphabetical, with how many Now showing and Coming soon movies it has. Hide genres with `movieCount: 0` if you like.
         - `nowShowing`: up to 12 Now showing movies, newest release first, plus the `total` for "View all".
         - `comingSoon`: up to 12 Coming soon movies, soonest release first, plus the `total`.
-        - `cinemas`: every theater open for sales, alphabetical, with its open state at `serverTime` (judged by the cinema day, 06:00 to 06:00). `mainPhone` is null when the theater hides its contacts; `hallCount` counts its active halls.
+        - `cinemas`: every published theater, alphabetical, `salesOpen` false for one whose sales are paused (shown, not selling), with its open state at `serverTime` (judged by the cinema day, 06:00 to 06:00). `mainPhone` is null when the theater hides its contacts; `hallCount` counts its active halls.
 
-        Drafts, archived movies and theaters that are drafts or have sales paused never appear. Responses may be cached for 60 seconds (`Cache-Control: public, max-age=60`).
+        Drafts, archived movies and draft theaters never appear. Responses may be cached for 60 seconds (`Cache-Control: public, max-age=60`).
       operationId: getHome
       parameters: []
       responses:
@@ -17322,7 +17322,7 @@ paths:
       description: |-
         Public; no token needed. Shows only what customers may see: Coming soon and Now showing movies, and theaters open for sales (`active`). May be cached for 60 seconds (`Cache-Control: public, max-age=60`).
 
-        Every theater open for sales, alphabetical, with its open state (judged by the cinema day, so 01:30 on Thursday uses Wednesday's hours), today's and the weekly hours, its location and postal code, its facilities and `hallCount` (its active halls). `openNow=true` keeps the theaters open now; `parking=true` those with free or valet parking. `mainPhone` is null when the theater hides its contacts. Cursor-paginated (default 20, at most 100). `total` counts the matching theaters and `totalHalls` their active halls ("25 HALLS"), both over every page.
+        Every published theater, alphabetical: those selling tickets (`salesOpen: true`) and those whose sales are paused (`salesOpen: false`, listed but not selling), never a draft; each with its open state (judged by the cinema day, so 01:30 on Thursday uses Wednesday's hours), today's and the weekly hours, its location and postal code, its facilities and `hallCount` (its active halls). `openNow=true` keeps the theaters open now and selling; `parking=true` those with free or valet parking. `mainPhone` is null when the theater hides its contacts. Cursor-paginated (default 20, at most 100). `total` counts the matching theaters and `totalHalls` their active halls ("25 HALLS"), both over every page.
       operationId: listPublicTheaters
       parameters:
         - name: cursor
@@ -17475,7 +17475,7 @@ paths:
 
         `{id}` is the slug (`the-blue-elephant`), an old slug kept after a rename, or the numeric id; anything else is `404 NOT_FOUND`. The response's `slug` is the current one: a page reached by an old slug or an id should redirect to it.
 
-        The theater's details, gallery, open state, weekly hours and the special dates of the next 7 cinema days. Phones, email and the WhatsApp number (with its ready `whatsappUrl`) appear only when the theater shows its contacts (`phones` is empty and `email`, `whatsapp` and `whatsappUrl` are null otherwise). `postalCode` goes with the city ("Cairo 11211"). A draft, a paused or an unknown theater is `404 NOT_FOUND`. `halls` lists its active halls by name (seats and wheelchair spaces), and `hallCount` is their number. Its showtimes are `GET /theaters/{id}/showtimes`.
+        The theater's details, gallery, open state, weekly hours and the special dates of the next 7 cinema days. Phones, email and the WhatsApp number (with its ready `whatsappUrl`) appear only when the theater shows its contacts (`phones` is empty and `email`, `whatsapp` and `whatsappUrl` are null otherwise). `postalCode` goes with the city ("Cairo 11211"). A paused theater is returned with `salesOpen: false`; a draft or an unknown theater is `404 NOT_FOUND`. `halls` lists its active halls by name (seats and wheelchair spaces), and `hallCount` is their number. Its showtimes are `GET /theaters/{id}/showtimes`.
       operationId: getPublicTheater
       parameters:
         - name: id
@@ -17775,7 +17775,7 @@ paths:
 
         Only scheduled showtimes of theaters open for sales and of Now showing movies; cancelled ones never appear. Days are cinema days (06:00 to 06:00): a showtime starting at 00:30 is listed under the day before, with its real `startsAt`. A showtime that has ended is left out; one that has started is listed with `hasStarted: true` and can no longer be booked. Each chip has the zone `prices` and the `fromPrice`, the cheapest zone the hall has seats in.
 
-        The 7 cinema days from today's, or only `date`; each day lists its movies (as cards) by their first showtime, each with its time chips. A `date` outside those 7 days answers that day with no movies; a malformed one is `400 VALIDATION_FAILED`. A draft, a paused or an unknown theater is `404 NOT_FOUND`.
+        The 7 cinema days from today's, or only `date`; each day lists its movies (as cards) by their first showtime, each with its time chips. A `date` outside those 7 days answers that day with no movies; a malformed one is `400 VALIDATION_FAILED`. A theater whose sales are paused answers every day with no movies; a draft or an unknown theater is `404 NOT_FOUND`.
       operationId: listTheaterShowtimes
       parameters:
         - name: id
@@ -34582,6 +34582,10 @@ components:
           type: object
           allOf:
             - $ref: '#/components/schemas/Phone'
+        salesOpen:
+          type: boolean
+          example: true
+          description: 'Whether the theater sells tickets now: false while its sales are paused (it stays listed, with no showtimes to book).'
         hallCount:
           type: integer
           minimum: 0
@@ -34605,6 +34609,7 @@ components:
         - cover
         - openState
         - mainPhone
+        - salesOpen
         - hallCount
         - facilities
     HomeResponse:
@@ -35241,6 +35246,10 @@ components:
           type: object
           allOf:
             - $ref: '#/components/schemas/Phone'
+        salesOpen:
+          type: boolean
+          example: true
+          description: 'Whether the theater sells tickets now: false while its sales are paused (it stays listed, with no showtimes to book).'
         hallCount:
           type: integer
           minimum: 0
@@ -35281,6 +35290,7 @@ components:
         - cover
         - openState
         - mainPhone
+        - salesOpen
         - hallCount
         - facilities
         - latitude
@@ -35504,6 +35514,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SpecialDateResponse'
+        salesOpen:
+          type: boolean
+          example: true
+          description: 'Whether the theater sells tickets now: false while its sales are paused (it stays listed, with no showtimes to book).'
         hallCount:
           type: integer
           minimum: 0
@@ -35537,6 +35551,7 @@ components:
         - today
         - weeklyHours
         - specialDates
+        - salesOpen
         - hallCount
         - halls
     MovieShowtimeTheaterCount:

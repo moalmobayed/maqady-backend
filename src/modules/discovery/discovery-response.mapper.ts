@@ -431,6 +431,7 @@ export class DiscoveryResponseMapper {
       today: toTodayHoursResponse(view.today),
       weeklyHours: view.weeklyHours.map(toDayHoursResponse),
       specialDates: view.specialDates.map(toSpecialDateResponse),
+      salesOpen: view.salesOpen,
       hallCount: view.hallCount,
       halls: view.halls.map((hall) => this.publicHall(hall)),
     });
@@ -448,6 +449,7 @@ export class DiscoveryResponseMapper {
       cover: this.image(card.cover, card.name),
       openState: toOpenStateResponse(card.openState),
       mainPhone: card.mainPhone ? toPhoneResponse(card.mainPhone) : null,
+      salesOpen: card.salesOpen,
       hallCount: card.hallCount,
       facilities: [...card.facilities],
     };

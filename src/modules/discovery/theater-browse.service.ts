@@ -19,7 +19,8 @@ import type {
 
 /**
  * Theaters as customers browse them (PRD C1, C4, C5), read through U4b's exported services
- * only. Only `active` theaters appear: a draft, a paused or an unknown theater is `NOT_FOUND`.
+ * only. Published theaters appear: an `active` one with `salesOpen` true, a `sales_paused` one
+ * with `salesOpen` false (listed, not selling); a draft or an unknown theater is `NOT_FOUND`.
  * Open states and "today" are judged at the Clock's now by the cinema day. A theater that hides
  * its contacts shows no phone, no email and no WhatsApp. Every method costs a fixed number of
  * queries, whatever the number of theaters.
@@ -34,9 +35,9 @@ export class TheaterBrowseService {
     private readonly clock: Clock,
   ) {}
 
-  /** Every active theater as a card at `now`, alphabetical (the home page's "Our cinemas"). */
+  /** Every published theater as a card at `now`, alphabetical (the home page's "Our cinemas"). */
   async cardsAt(now: Date): Promise<TheaterCardView[]> {
-    const theaters = [...(await this.theaters.listActive())].sort(compareByNameThenId);
+    const theaters = [...(await this.theaters.listPublished())].sort(compareByNameThenId);
     return this.cardsOf(theaters, now);
   }
 
@@ -47,7 +48,7 @@ export class TheaterBrowseService {
   async list(filter: TheaterListFilter, page: PageRequest): Promise<TheaterCardPage> {
     const cards = (await this.cardsAt(this.clock.now())).filter(
       (card) =>
-        (filter.openNow !== true || card.openState.isOpen) &&
+        (filter.openNow !== true || (card.openState.isOpen && card.salesOpen)) &&
         (filter.parking !== true ||
           card.facilities.some((facility) => PARKING_FACILITIES.includes(facility))),
     );
@@ -56,11 +57,11 @@ export class TheaterBrowseService {
   }
 
   /**
-   * `GET /theaters/{id}`: an active theater's page with its active halls by name (its
-   * `hallCount` is their number, read once); `NOT_FOUND` otherwise.
+   * `GET /theaters/{id}`: a published theater's page with its active halls by name (its
+   * `hallCount` is their number, read once); `NOT_FOUND` for a draft or an unknown theater.
    */
   async find(id: number): Promise<PublicTheaterView> {
-    const theater = await this.theaters.findActive(id);
+    const theater = await this.theaters.findPublished(id);
     if (!theater) throw new AppError('NOT_FOUND');
     const now = this.clock.now();
     const halls = (await this.hallReads.listByTheaters([id], ['active'])).get(id) ?? [];
@@ -115,6 +116,7 @@ export class TheaterBrowseService {
       cover: theater.cover,
       openState: openStates.get(theater.id)!,
       mainPhone: theater.showContactsPublic ? (theater.phones[0] ?? null) : null,
+      salesOpen: theater.status === 'active',
       hallCount: hallCounts.get(theater.id) ?? 0,
       facilities: theater.facilities,
       today: todays.get(theater.id)![0]!,
