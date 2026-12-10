@@ -103,7 +103,9 @@ locally is how a build break first shows up as a red PR.
 4. **One topic per PR.** No incidental refactors bundled with a feature.
 5. **Touch only what the task requires.** Flag adjacent problems; do not fix them.
 6. **Simplest thing that works.** KISS and YAGNI over cleverness.
-7. **Never merge.** `/ship` opens the PR; a human merges.
+7. **Merge to main after every change.** Once a change's gates pass, merge it into `main` and
+   push, without asking first. Stop and ask only when the merge conflicts in a way that needs a
+   decision, or a gate fails.
 8. **Commit as you go.** `/develop`, `/write-tests`, and `/update-docs` each commit their own
    completed work once that phase's gate passes — see the **catalyst-git-workflow** skill.
    `/ship` never commits; it only pushes what is already committed.
