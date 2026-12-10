@@ -234,8 +234,12 @@ describe('Admin halls (integration)', () => {
         expect.objectContaining({ name: 'Old hall', status: 'retired' }),
       );
       const revived = await patch(id, { status: 'active' });
-      expectError(revived, 409, 'CONFLICT');
-      expect(revived.body.error.details).toEqual({ from: 'retired', to: 'active' });
+      expect(revived.status).toBe(200);
+      expect(revived.body.status).toBe('active');
+      expect((await patch(id, { status: 'retired' })).body.status).toBe('retired');
+      const toDraft = await patch(id, { status: 'draft' });
+      expectError(toDraft, 409, 'CONFLICT');
+      expect(toDraft.body.error.details).toEqual({ from: 'retired', to: 'draft' });
       expect((await patch(id, { name: 'Renamed while retired' })).status).toBe(200);
 
       const nothing = await patch(id, { name: 'Renamed while retired', status: 'retired' });
@@ -254,6 +258,12 @@ describe('Admin halls (integration)', () => {
         { action: 'hall.updated', changed_fields: ['name'], metadata: {} },
         { action: 'hall.activated', changed_fields: [], metadata: { from: 'draft', to: 'active' } },
         { action: 'hall.updated', changed_fields: ['name'], metadata: {} },
+        { action: 'hall.retired', changed_fields: [], metadata: { from: 'active', to: 'retired' } },
+        {
+          action: 'hall.activated',
+          changed_fields: [],
+          metadata: { from: 'retired', to: 'active' },
+        },
         { action: 'hall.retired', changed_fields: [], metadata: { from: 'active', to: 'retired' } },
         { action: 'hall.updated', changed_fields: ['name'], metadata: {} },
       ]);

@@ -1,10 +1,12 @@
 import { slugOf } from '../../common/slugs/slug-of';
 import { Injectable } from '@nestjs/common';
 import { AppError } from '../../common/errors/app-error';
+import { money } from '../../common/money/money';
+import { subtractFromInstant } from '../../common/time/time';
 import { MediaService } from '../media/media.service';
 import type { StoredImage } from '../media/types';
 import { StaffService } from '../staff/staff.service';
-import { KNOWN_FOR_LIMIT } from './catalog.constants';
+import { KNOWN_FOR_LIMIT, REVENUE_WINDOW_DAYS } from './catalog.constants';
 import { CreditsRepository } from './credits.repository';
 import { CREDIT_ROLES } from './enums';
 import { GenresRepository } from './genres.repository';
@@ -94,12 +96,16 @@ export class CatalogAssembler {
     };
   }
 
-  /** Rows of the admin movie list, in the order given. */
-  async adminMovieListItems(rows: readonly MovieRow[]): Promise<AdminMovieListItem[]> {
+  /**
+   * Rows of the admin movie list, in the order given, with their showtimes still to start after
+   * `now` and the money of the 30 days before it.
+   */
+  async adminMovieListItems(rows: readonly MovieRow[], now: Date): Promise<AdminMovieListItem[]> {
     const ids = rows.map((row) => row.id);
+    const revenueSince = subtractFromInstant(now, { hours: REVENUE_WINDOW_DAYS * 24 });
     const [genres, counts, images] = await inSequence([
       () => this.genresByMovie(ids),
-      () => this.movies.countsOf(ids),
+      () => this.movies.countsOf(ids, now, revenueSince),
       () => this.media.findByIds(posterIdsOf(rows)),
     ]);
     const countsById = new Map(counts.map((count) => [count.id, count]));
@@ -119,6 +125,8 @@ export class CatalogAssembler {
         photoCount: count?.photo_count ?? 0,
         videoCount: count?.video_count ?? 0,
         creditCount: count?.credit_count ?? 0,
+        showtimeCount: count?.upcoming_showtime_count ?? 0,
+        revenue30d: money(Number(count?.revenue_since ?? 0)),
         updatedAt: row.updated_at,
       };
     });

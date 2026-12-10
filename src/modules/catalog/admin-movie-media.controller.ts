@@ -187,7 +187,7 @@ export class AdminMovieMediaController {
   @Admin()
   @ApiOperation({
     summary: 'Edit a movie video',
-    description: `${ADMIN_ONLY} Changes a video's title, type or length, or moves it to another place in the list (\`position\`, 0 first). The link itself can't change: delete the video and add the new one. A video of another movie is \`NOT_FOUND\`. Recorded in the activity log.`,
+    description: `${ADMIN_ONLY} Changes a video's YouTube link, title, type or length, or moves it to another place in the list (\`position\`, 0 first). A link already on this movie is \`CONFLICT\`. A video of another movie is \`NOT_FOUND\`. Recorded in the activity log.`,
   })
   @ApiBody({ type: UpdateMovieVideoRequest })
   @ApiOkResponse({
@@ -195,13 +195,16 @@ export class AdminMovieMediaController {
     description: 'The movie after the change',
     headers: REQUEST_ID_RESPONSE_HEADER,
   })
-  @ApiErrorResponses('VALIDATION_FAILED', 'NOT_FOUND')
+  @ApiErrorResponses('VALIDATION_FAILED', 'NOT_FOUND', 'CONFLICT')
   async updateMovieVideo(
     @CurrentPrincipal() principal: StaffPrincipal,
     @Param() params: MovieVideoParams,
     @Body() body: UpdateMovieVideoRequest,
   ): Promise<AdminMovieResponse> {
+    const youtubeId = body.url === undefined ? undefined : parseYoutubeUrl(body.url);
+    if (youtubeId === null) throw fieldError('url', YOUTUBE_URL_MESSAGE);
     const movie = await this.movieMedia.updateVideo(principal, params.id, params.videoId, {
+      ...(youtubeId !== undefined ? { youtubeId } : {}),
       ...(body.title !== undefined ? { title: body.title } : {}),
       ...(body.kind !== undefined ? { kind: body.kind } : {}),
       ...(body.durationSeconds !== undefined ? { durationSeconds: body.durationSeconds } : {}),

@@ -1,3 +1,4 @@
+import type { Money } from '../../common/money/types';
 import type { CalendarDate } from '../../common/time/types';
 import type { StoredImage } from '../media/types';
 import type {
@@ -78,6 +79,10 @@ export interface MovieCountsRow {
   readonly photo_count: number;
   readonly video_count: number;
   readonly credit_count: number;
+  /** Scheduled showtimes still to start. */
+  readonly upcoming_showtime_count: number;
+  /** Piastres of confirmed bookings in the revenue window; `bigint` arrives as a string. */
+  readonly revenue_since: string | number;
 }
 
 /** A `movie_photos` row. */
@@ -112,7 +117,7 @@ export interface MovieVideoRow {
 export type NewMovieVideoRow = Omit<MovieVideoRow, 'id'>;
 
 export type MovieVideoRowUpdate = Partial<
-  Pick<MovieVideoRow, 'kind' | 'title' | 'duration_seconds' | 'updated_at'>
+  Pick<MovieVideoRow, 'youtube_id' | 'kind' | 'title' | 'duration_seconds' | 'updated_at'>
 >;
 
 /** A `people` row. */
@@ -449,6 +454,10 @@ export interface AdminMovieListItem {
   readonly photoCount: number;
   readonly videoCount: number;
   readonly creditCount: number;
+  /** Scheduled showtimes still to start. */
+  readonly showtimeCount: number;
+  /** Bookings confirmed in the last 30 days and not refunded. */
+  readonly revenue30d: Money;
   readonly updatedAt: Date;
 }
 
@@ -559,6 +568,8 @@ export interface NewMovieVideoInput {
 
 /** What `PATCH` of a movie video asks to change. */
 export interface MovieVideoChanges {
+  /** The new YouTube video id, already parsed from the link. */
+  readonly youtubeId?: string;
   readonly title?: string;
   readonly kind?: VideoKind;
   readonly durationSeconds?: number | null;

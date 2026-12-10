@@ -239,7 +239,7 @@ export class MovieMediaService {
     });
   }
 
-  /** `PATCH /admin/movies/{id}/videos/{videoId}`: title, type, duration or place in the list. */
+  /** `PATCH /admin/movies/{id}/videos/{videoId}`: link, title, type, duration or place in the list. */
   async updateVideo(
     actor: StaffPrincipal,
     movieId: number,
@@ -251,6 +251,14 @@ export class MovieMediaService {
       const video = await this.movieMedia.findVideo(movieId, videoId);
       if (!video) throw new AppError('NOT_FOUND');
       const changedFields: string[] = [];
+      if (changes.youtubeId !== undefined && changes.youtubeId !== video.youtube_id) {
+        if (await this.movieMedia.findVideoByYoutubeId(movieId, changes.youtubeId)) {
+          throw new AppError('CONFLICT', 'This video is already on the movie.', {
+            constraint: 'uq_movie_videos_movie_id_youtube_id',
+          });
+        }
+        changedFields.push('url');
+      }
       if (changes.title !== undefined && changes.title !== video.title) changedFields.push('title');
       if (changes.kind !== undefined && changes.kind !== video.kind) changedFields.push('kind');
       if (
@@ -261,6 +269,7 @@ export class MovieMediaService {
       }
       if (changedFields.length > 0) {
         await this.movieMedia.updateVideo(videoId, {
+          ...(changedFields.includes('url') ? { youtube_id: changes.youtubeId } : {}),
           ...(changedFields.includes('title') ? { title: changes.title } : {}),
           ...(changedFields.includes('kind') ? { kind: changes.kind } : {}),
           ...(changedFields.includes('durationSeconds')
@@ -284,7 +293,7 @@ export class MovieMediaService {
         action: 'movie_video.updated',
         entity: { type: 'movie_video', id: videoId },
         changedFields,
-        metadata: { movieId, youtubeId: video.youtube_id },
+        metadata: { movieId, youtubeId: changes.youtubeId ?? video.youtube_id },
       });
       return this.adminMovie(movieId);
     });

@@ -185,8 +185,12 @@ export class MoviesRepository {
       .groupBy('m.status');
   }
 
-  /** Photo, video and credit counts of these movies, in one query. */
-  async countsOf(ids: readonly number[]): Promise<MovieCountsRow[]> {
+  /**
+   * Photo, video and credit counts of these movies, their scheduled showtimes still to start
+   * after `now`, and the totals of their bookings confirmed since `revenueSince` and not refunded,
+   * in one query.
+   */
+  async countsOf(ids: readonly number[], now: Date, revenueSince: Date): Promise<MovieCountsRow[]> {
     if (ids.length === 0) return [];
     return this.db
       .executor()('movies as m')
@@ -203,6 +207,21 @@ export class MoviesRepository {
           .raw(
             '(SELECT count(*) FROM movie_credits c WHERE c.movie_id = m.id)::int AS credit_count',
           ),
+        // idx_showtimes_movie_id_cinema_date_starts_at: WHERE movie_id = ? AND starts_at > ?
+        this.db.executor().raw(
+          `(SELECT count(*) FROM showtimes s
+             WHERE s.movie_id = m.id AND s.status = 'scheduled' AND s.starts_at > ?)::int
+             AS upcoming_showtime_count`,
+          [now],
+        ),
+        // idx_showtimes_movie_id_cinema_date_starts_at, then the bookings of each showtime.
+        this.db.executor().raw(
+          `(SELECT COALESCE(SUM(b.total_amount), 0) FROM bookings b
+             JOIN showtimes s ON s.id = b.showtime_id
+             WHERE s.movie_id = m.id AND b.status = 'confirmed' AND b.confirmed_at >= ?)::bigint
+             AS revenue_since`,
+          [revenueSince],
+        ),
       )
       .whereIn('m.id', [...ids]);
   }

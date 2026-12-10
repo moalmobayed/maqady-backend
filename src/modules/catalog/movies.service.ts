@@ -82,7 +82,7 @@ export class MoviesService {
     >;
     for (const count of counts) statusCounts[count.status] = count.count;
     return {
-      items: await this.assembler.adminMovieListItems(rowPage.items),
+      items: await this.assembler.adminMovieListItems(rowPage.items, this.clock.now()),
       nextCursor: rowPage.nextCursor,
       total: rowPage.total,
       statusCounts: statusCounts,

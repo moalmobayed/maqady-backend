@@ -10,18 +10,33 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
-import { MAX_MOVIE_VIDEOS, MAX_VIDEO_DURATION_SECONDS, TEXT_LIMITS } from '../catalog.constants';
+import {
+  MAX_MOVIE_VIDEOS,
+  MAX_VIDEO_DURATION_SECONDS,
+  MAX_YOUTUBE_URL_LENGTH,
+  TEXT_LIMITS,
+} from '../catalog.constants';
 import { VIDEO_KINDS } from '../enums';
 import type { VideoKind } from '../types';
-import { noneSent, OptionalNotNull, Trim } from './catalog.validators';
+import { IsYoutubeUrl, noneSent, OptionalNotNull, Trim } from './catalog.validators';
 
-const UPDATE_VIDEO_FIELDS = ['title', 'kind', 'durationSeconds', 'position'] as const;
+const UPDATE_VIDEO_FIELDS = ['url', 'title', 'kind', 'durationSeconds', 'position'] as const;
 
-/**
- * `PATCH /admin/movies/{id}/videos/{videoId}`: title, type, length or place; at least one. The
- * link itself can't change: delete the video and add the new one.
- */
+/** `PATCH /admin/movies/{id}/videos/{videoId}`: link, title, type, length or place; at least one. */
 export class UpdateMovieVideoRequest {
+  @ApiPropertyOptional({
+    type: String,
+    maxLength: MAX_YOUTUBE_URL_LENGTH,
+    example: 'https://youtu.be/aBcDeFgHiJk',
+    description:
+      'A new YouTube link for this video, in any form `POST …/videos` takes; only its 11-character id is kept. Anything else is `VALIDATION_FAILED` on `url`; a video already on this movie is `CONFLICT`.',
+  })
+  @OptionalNotNull()
+  @Trim()
+  @IsString()
+  @IsYoutubeUrl()
+  url?: string;
+
   @ApiPropertyOptional({
     type: String,
     minLength: 1,
@@ -33,7 +48,7 @@ export class UpdateMovieVideoRequest {
     (body: UpdateMovieVideoRequest) =>
       body.title !== undefined || noneSent(body, UPDATE_VIDEO_FIELDS),
   )
-  @IsDefined({ message: 'send title, kind, durationSeconds or position' })
+  @IsDefined({ message: 'send url, title, kind, durationSeconds or position' })
   @Trim()
   @IsString()
   @Length(1, TEXT_LIMITS.videoTitle)

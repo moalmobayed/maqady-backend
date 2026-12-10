@@ -59,7 +59,7 @@ export const DEFAULT_LAYOUT: HallLayoutInput = {
 export const HALL_STATUS_TRANSITIONS: Readonly<Record<HallStatus, readonly HallStatus[]>> = {
   draft: ['active', 'retired'],
   active: ['retired'],
-  retired: [],
+  retired: ['active'],
 };
 
 /** The audit action of each allowed status change. */
@@ -67,6 +67,7 @@ export const HALL_STATUS_ACTIONS: Readonly<Record<string, string>> = {
   'draft>active': 'hall.activated',
   'draft>retired': 'hall.retired',
   'active>retired': 'hall.retired',
+  'retired>active': 'hall.activated',
 };
 
 /** `HALL_IN_USE` lists at most this many blocking showtimes, the soonest first. */

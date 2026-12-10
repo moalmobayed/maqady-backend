@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Response } from 'supertest';
+import { subtractFromInstant } from '../../../../src/common/time/time';
 import { TestClock } from '../../../support/clock';
 import {
   adminWrite,
@@ -11,7 +12,13 @@ import {
   idsOf,
 } from '../../../support/catalog';
 import { CatalogProbeModule, TestBookingsBlocker } from '../../../support/catalog-probe.module';
+import { confirmedRow } from '../../../support/booking-rows-admin';
 import { listHttpRoutes, samplePath } from '../../../support/routes';
+import {
+  cancelShowtime,
+  createSchedulingFixture,
+  scheduleShowtime,
+} from '../../../support/showtimes';
 import { staffSession } from '../../../support/staff-auth';
 import { createTestApp } from '../../../support/test-app';
 import type { StaffSession, TestApp } from '../../../support/types';
@@ -599,6 +606,49 @@ describe('Admin movie routes (integration)', () => {
 
       expectError(await get(`${MOVIES}?q=a`), 400, 'VALIDATION_FAILED');
       expectError(await get(`${MOVIES}?cursor=WyJ4IiwxXQ`), 400, 'VALIDATION_FAILED');
+    });
+
+    it('counts upcoming showtimes and the money of the last 30 days', async () => {
+      const fixture = await createSchedulingFixture(testApp, admin);
+      const idle = await createPublishedMovie(testApp, admin, { title: 'Nothing On' });
+      const first = await scheduleShowtime(testApp, admin, fixture, '2026-10-17', '14:00');
+      await scheduleShowtime(testApp, admin, fixture, '2026-10-17', '18:00');
+      const cancelled = await scheduleShowtime(testApp, admin, fixture, '2026-10-18', '14:00');
+      await cancelShowtime(testApp, admin, cancelled.id);
+      const now = clock.now();
+      const daysAgo = (days: number): Date => subtractFromInstant(now, { hours: days * 24 });
+      const sale = (reference: string, amount: number, confirmedAt: Date, refunded = false) =>
+        confirmedRow({
+          reference,
+          showtime_id: first.id,
+          channel: 'counter',
+          customer_id: null,
+          created_by_staff_id: admin.staffUserId,
+          total_amount: amount,
+          confirmed_at: confirmedAt,
+          created_at: confirmedAt,
+          updated_at: confirmedAt,
+          ...(refunded ? { status: 'refunded', refunded_at: now } : {}),
+        });
+      const rows = [
+        sale('MQ-RVAAAA', 30_000, daysAgo(1)),
+        sale('MQ-RVBBBB', 12_500, daysAgo(29)),
+        sale('MQ-RVCCCC', 99_900, daysAgo(31)),
+        sale('MQ-RVDDDD', 50_000, daysAgo(2), true),
+      ].map(({ id: _id, ...row }) => row);
+      await testApp.knex('bookings').insert(rows);
+
+      const items = (await get(`${MOVIES}?limit=100`)).body.items as Record<string, unknown>[];
+      const byId = (id: number) => items.find((item) => item.id === id);
+      expect(byId(fixture.movieId)).toEqual(
+        expect.objectContaining({
+          showtimeCount: 2,
+          revenue30d: { amount: 42_500, currency: 'EGP' },
+        }),
+      );
+      expect(byId(idle.id)).toEqual(
+        expect.objectContaining({ showtimeCount: 0, revenue30d: { amount: 0, currency: 'EGP' } }),
+      );
     });
 
     it('costs the same number of queries for one movie and for many', async () => {

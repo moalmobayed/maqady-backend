@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { MoneyResponse } from '../../../common/money/dto/money-response.dto';
 import { ImageResponse } from '../../media/dto/image.response';
 import { AGE_RATINGS, MOVIE_STATUSES } from '../enums';
 import type { AgeRating, MovieStatus } from '../types';
@@ -88,6 +89,22 @@ export class AdminMovieListItemResponse {
     description: 'How many cast and crew credits.',
   })
   creditCount!: number;
+
+  @ApiProperty({
+    type: 'integer',
+    nullable: false,
+    example: 12,
+    description: 'Scheduled showtimes that have not started yet, in every theater.',
+  })
+  showtimeCount!: number;
+
+  @ApiProperty({
+    type: () => MoneyResponse,
+    nullable: false,
+    description:
+      'Takings of the last 30 days: the totals of bookings confirmed in that time and not refunded since, online and at the box office.',
+  })
+  revenue30d!: MoneyResponse;
 
   @ApiProperty({
     type: String,

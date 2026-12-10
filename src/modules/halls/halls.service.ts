@@ -141,9 +141,9 @@ export class HallsService implements OnModuleInit {
   /**
    * `PATCH /admin/halls/{id}`: the name, format and screen size first, then the status.
    *
-   * - `draft → active`, `draft → retired` and `active → retired` are allowed; `retired` is final
-   *   and an active hall never returns to draft: anything else is `CONFLICT` with
-   *   `details.from` and `details.to`.
+   * - `draft → active`, `draft → retired`, `active → retired` and `retired → active` are allowed;
+   *   a hall never returns to draft: anything else is `CONFLICT` with `details.from` and
+   *   `details.to`.
    * - Retiring needs every retirement blocker to pass (`HALL_NOT_RETIRABLE`, `details.reasons`).
    * - The name, format and screen size change in any status, a retired hall's too; one
    *   `hall.updated` event names the fields that changed (#29 P4).
@@ -161,7 +161,7 @@ export class HallsService implements OnModuleInit {
         if (!HALL_STATUS_TRANSITIONS[hall.status].includes(to)) {
           throw new AppError(
             'CONFLICT',
-            'A hall can be activated from draft and retired from draft or active; a retired hall stays retired.',
+            'A hall can be activated from draft or retired, and retired from draft or active; it never returns to draft.',
             { from: hall.status, to },
           );
         }

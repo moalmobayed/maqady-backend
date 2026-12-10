@@ -159,6 +159,54 @@ describe('Admin movie media routes (integration, local storage)', () => {
       expect(await testApp.knex('movie_videos').where({ movie_id: movie.id })).toEqual([]);
     });
 
+    it('changes the link of a video, refusing a bad link and one already on the movie', async () => {
+      const movie = await createDraftMovie(testApp, admin);
+      const first = await addVideo(movie.id, {
+        url: `https://youtu.be/${ID}`,
+        title: 'A',
+        kind: 'clip',
+      });
+      const second = await addVideo(movie.id, {
+        url: 'https://youtu.be/bBbBbBbBbBb',
+        title: 'B',
+        kind: 'clip',
+      });
+      const [videoA, videoB] = second.body.videos as VideoBody[];
+      expect(first.status).toBe(201);
+      const edit = (videoId: number, body: object) =>
+        adminWrite(testApp, admin, 'patch', `${MOVIES}/${movie.id}/videos/${videoId}`).send(body);
+
+      const changed = await edit(videoA!.id, {
+        url: 'https://www.youtube.com/watch?v=cCcCcCcCcCc',
+      });
+      expect(changed.status).toBe(200);
+      expect((changed.body.videos as VideoBody[])[0]).toEqual(
+        expect.objectContaining({
+          id: videoA!.id,
+          youtubeId: 'cCcCcCcCcCc',
+          title: 'A',
+          watchUrl: 'https://www.youtube.com/watch?v=cCcCcCcCcCc',
+        }),
+      );
+
+      const bad = await edit(videoA!.id, { url: 'https://vimeo.com/1' });
+      expectError(bad, 400, 'VALIDATION_FAILED');
+      expect(bad.body.error.details.fields).toEqual([
+        { field: 'url', messages: ["That doesn't look like a YouTube video link."] },
+      ]);
+      expectError(
+        await edit(videoA!.id, { url: `https://youtu.be/${videoB!.youtubeId}` }),
+        409,
+        'CONFLICT',
+      );
+      const rows = await testApp
+        .knex('movie_videos')
+        .select('youtube_id')
+        .where({ movie_id: movie.id })
+        .orderBy('sort_order');
+      expect(rows).toEqual([{ youtube_id: 'cCcCcCcCcCc' }, { youtube_id: 'bBbBbBbBbBb' }]);
+    });
+
     it('refuses the same video twice, reorders, edits, caps at 20 and deletes', async () => {
       const movie = await createDraftMovie(testApp, admin);
       const ids = Array.from(

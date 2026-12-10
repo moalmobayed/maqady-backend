@@ -98,6 +98,8 @@ export class CatalogResponseMapper {
       photoCount: item.photoCount,
       videoCount: item.videoCount,
       creditCount: item.creditCount,
+      showtimeCount: item.showtimeCount,
+      revenue30d: { amount: item.revenue30d.amount, currency: item.revenue30d.currency },
       updatedAt: formatCairoIso(item.updatedAt),
     };
   }

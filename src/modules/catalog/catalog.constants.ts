@@ -104,3 +104,6 @@ export const IMDB_HOSTS = ['imdb.com', 'www.imdb.com', 'm.imdb.com'] as const;
 
 /** The admin list shows up to two movies a person is known for. */
 export const KNOWN_FOR_LIMIT = 2;
+
+/** How many days back the admin movie list's revenue column looks. */
+export const REVENUE_WINDOW_DAYS = 30;

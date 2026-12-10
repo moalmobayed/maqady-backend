@@ -3,7 +3,7 @@
  *
  * - `draft`: being set up; not schedulable, does not count for publishing its theater.
  * - `active`: schedulable (U7); a theater needs one to be published.
- * - `retired`: kept for history, hidden from scheduling; final.
+ * - `retired`: kept for history, hidden from scheduling; can be activated again.
  */
 export const HALL_STATUSES = ['draft', 'active', 'retired'] as const;
 

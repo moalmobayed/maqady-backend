@@ -12074,7 +12074,7 @@ paths:
         - staff: []
   /admin/movies/{id}/videos/{videoId}:
     patch:
-      description: 'Admin only (box office staff get `FORBIDDEN`). Changes a video''s title, type or length, or moves it to another place in the list (`position`, 0 first). The link itself can''t change: delete the video and add the new one. A video of another movie is `NOT_FOUND`. Recorded in the activity log.'
+      description: Admin only (box office staff get `FORBIDDEN`). Changes a video's YouTube link, title, type or length, or moves it to another place in the list (`position`, 0 first). A link already on this movie is `CONFLICT`. A video of another movie is `NOT_FOUND`. Recorded in the activity log.
       operationId: updateMovieVideo
       parameters:
         - name: id
@@ -12246,6 +12246,28 @@ paths:
                       code: NOT_FOUND
                       message: The requested resource was not found.
                       details: null
+                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
+        '409':
+          description: '`CONFLICT`: A database constraint refused the change. `details.constraint` names the constraint, never the values.'
+          headers:
+            X-Request-Id:
+              description: Correlation id for this request. Quote it when reporting a problem.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                CONFLICT:
+                  summary: CONFLICT
+                  value:
+                    error:
+                      code: CONFLICT
+                      message: The request conflicts with existing data.
+                      details:
+                        constraint: uq_movies_featured_position
                       correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
         '413':
           description: '`PAYLOAD_TOO_LARGE`: JSON bodies are limited to 1 MB.'
@@ -32825,6 +32847,16 @@ components:
           nullable: false
           example: 14
           description: How many cast and crew credits.
+        showtimeCount:
+          type: integer
+          nullable: false
+          example: 12
+          description: Scheduled showtimes that have not started yet, in every theater.
+        revenue30d:
+          nullable: false
+          description: 'Takings of the last 30 days: the totals of bookings confirmed in that time and not refunded since, online and at the box office.'
+          allOf:
+            - $ref: '#/components/schemas/MoneyResponse'
         updatedAt:
           type: string
           format: date-time
@@ -32845,6 +32877,8 @@ components:
         - photoCount
         - videoCount
         - creditCount
+        - showtimeCount
+        - revenue30d
         - updatedAt
     StatusCountsResponse:
       type: object
@@ -33701,6 +33735,11 @@ components:
     UpdateMovieVideoRequest:
       type: object
       properties:
+        url:
+          type: string
+          maxLength: 2048
+          example: https://youtu.be/aBcDeFgHiJk
+          description: A new YouTube link for this video, in any form `POST …/videos` takes; only its 11-character id is kept. Anything else is `VALIDATION_FAILED` on `url`; a video already on this movie is `CONFLICT`.
         title:
           type: string
           minLength: 1
