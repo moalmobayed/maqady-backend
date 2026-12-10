@@ -21,6 +21,7 @@ import type {
   SqlPredicate,
   StatusAliases,
   TabCountsRow,
+  ShowtimeSalesRow,
   TicketHolderRow,
 } from './types';
 
@@ -272,6 +273,21 @@ export class BookingsRepository {
         qr_version: this.db.executor().raw('COALESCE(qr_version, 1)'),
         updated_at: now,
       });
+  }
+
+  /**
+   * The seats, number and total of the confirmed bookings of each of these showtimes, one row
+   * per showtime that has any (U7's admin reads). By `idx_bookings_showtime_id_status`.
+   */
+  async salesOfShowtimes(showtimeIds: readonly number[]): Promise<ShowtimeSalesRow[]> {
+    if (showtimeIds.length === 0) return [];
+    return this.bookings()
+      .select<ShowtimeSalesRow[]>('showtime_id')
+      .sum({ seats_sold: 'seat_count', revenue: 'total_amount' })
+      .count({ booking_count: 'id' })
+      .whereIn('showtime_id', [...new Set(showtimeIds)])
+      .where({ status: 'confirmed' })
+      .groupBy('showtime_id');
   }
 
   /** The contacts of a showtime's confirmed bookings, in id order (U7's move notifications). */

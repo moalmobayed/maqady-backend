@@ -14,6 +14,7 @@ import { ShowtimeCancellationService } from '../../../../src/modules/showtimes/s
 import type { ShowtimeReadService } from '../../../../src/modules/showtimes/showtime-read.service';
 import { toShowtimeView } from '../../../../src/modules/showtimes/showtime-rows';
 import { ShowtimeSchedulingService } from '../../../../src/modules/showtimes/showtime-scheduling.service';
+import { RegisteredShowtimeSales } from '../../../../src/modules/showtimes/showtime-sales.service';
 import { ShowtimeTicketHolderService } from '../../../../src/modules/showtimes/showtime-ticket-holder.service';
 import type { ShowtimesRepository } from '../../../../src/modules/showtimes/showtimes.repository';
 import { ShowtimesService } from '../../../../src/modules/showtimes/showtimes.service';
@@ -248,6 +249,7 @@ describe('ShowtimesService', () => {
       catalog,
       new RecordingCancellation(calls),
       holders,
+      new RegisteredShowtimeSales(),
       messaging,
       transactions,
       audit,

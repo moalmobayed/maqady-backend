@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Response } from 'supertest';
 import { ShowtimeCancellationService } from '../../../../src/modules/showtimes/showtime-cancellation.service';
 import { ShowtimeTicketHolderService } from '../../../../src/modules/showtimes/showtime-ticket-holder.service';
+import { counterSale } from '../../../support/box-office';
 import { createPublishedMovie } from '../../../support/catalog';
 import { TestClock } from '../../../support/clock';
 import { waitForLockWaiters } from '../../../support/database';
@@ -1114,7 +1115,11 @@ describe('Admin showtimes (integration)', () => {
       expect(response.status).toBe(200);
       expect(response.body).toEqual({
         ...showtime,
+        movie: { ...(showtime.movie as object), poster: null },
         theater: { id: fixture.theaterId, name: expect.any(String), status: 'draft' },
+        bookingCount: 0,
+        revenue: { amount: 0, currency: 'EGP' },
+        moveOptions: expect.any(Array),
       });
       expectError(await get(9999), 404, 'NOT_FOUND');
       expectError(await get(0), 400, 'VALIDATION_FAILED');
@@ -1189,6 +1194,131 @@ describe('Admin showtimes (integration)', () => {
         'VALIDATION_FAILED',
       );
       expectError(await timeline({ date: '2026-10-16' }), 400, 'VALIDATION_FAILED');
+    });
+
+    it('shows what a showtime sold: seats, share, bookings and revenue, its hall format and poster', async () => {
+      const fixture = await createSchedulingFixture(testApp, admin);
+      await setTheaterStatus(testApp, admin.authorization, fixture.theaterId, 'active');
+      const showtime = await scheduleShowtime(testApp, admin, fixture, '2026-10-16', '19:30');
+      const other = await scheduleShowtime(testApp, admin, fixture, '2026-10-16', '22:00');
+      expect(showtime).toMatchObject({ seatsSold: 0, soldShare: 0, hall: { format: 'standard' } });
+      await counterSale(testApp, admin.authorization, showtime.id, ['A1', 'A2']);
+      await counterSale(testApp, admin.authorization, showtime.id, ['B1']);
+      const revenue = Number(
+        (
+          await testApp
+            .knex('bookings')
+            .sum({ total: 'total_amount' })
+            .where({ showtime_id: showtime.id, status: 'confirmed' })
+            .first()
+        )?.total,
+      );
+      expect(revenue).toBeGreaterThan(0);
+
+      const detail = (await get(showtime.id)).body;
+      expect(detail).toMatchObject({
+        seatsSold: 3,
+        soldShare: 0.0156,
+        bookingCount: 2,
+        revenue: { amount: revenue, currency: 'EGP' },
+        hall: { id: fixture.hallId, format: 'standard' },
+        movie: { id: fixture.movieId, poster: null },
+      });
+      const day = await timeline({ theaterId: fixture.theaterId, date: '2026-10-16' });
+      const items = day.body.items as ShowtimeBody[];
+      expect(items.map((item) => [item.id, item.seatsSold, item.soldShare])).toEqual([
+        [showtime.id, 3, 0.0156],
+        [other.id, 0, 0],
+      ]);
+    });
+
+    it('counts the scheduled showtimes of each of 7 days, from today while the date is among them', async () => {
+      const fixture = await createSchedulingFixture(testApp, admin);
+      await scheduleShowtime(testApp, admin, fixture, '2026-10-11', '13:00');
+      await scheduleShowtime(testApp, admin, fixture, '2026-10-11', '16:00');
+      const cancelled = await scheduleShowtime(testApp, admin, fixture, '2026-10-11', '19:00');
+      await cancelShowtime(testApp, admin, cancelled.id);
+      await scheduleShowtime(testApp, admin, fixture, '2026-10-16', '19:00');
+      await scheduleShowtime(testApp, admin, fixture, '2026-10-17', '19:00');
+
+      const week = await timeline({ theaterId: fixture.theaterId, date: '2026-10-12' });
+      expect(week.body.days).toEqual([
+        { cinemaDate: '2026-10-10', showtimeCount: 0 },
+        { cinemaDate: '2026-10-11', showtimeCount: 2 },
+        { cinemaDate: '2026-10-12', showtimeCount: 0 },
+        { cinemaDate: '2026-10-13', showtimeCount: 0 },
+        { cinemaDate: '2026-10-14', showtimeCount: 0 },
+        { cinemaDate: '2026-10-15', showtimeCount: 0 },
+        { cinemaDate: '2026-10-16', showtimeCount: 1 },
+      ]);
+      // A date past the week starts its own 7 days.
+      const later = await timeline({ theaterId: fixture.theaterId, date: '2026-10-17' });
+      expect((later.body.days as { cinemaDate: string; showtimeCount: number }[])[0]).toEqual({
+        cinemaDate: '2026-10-17',
+        showtimeCount: 1,
+      });
+      expect(later.body.days).toHaveLength(7);
+    });
+
+    it('offers moves of -30, -15, +15, +30 and +60 minutes, each checked like a real move', async () => {
+      const fixture = await createSchedulingFixture(testApp, admin);
+      const opening = await scheduleShowtime(testApp, admin, fixture, '2026-10-16', '12:00');
+      const evening = await scheduleShowtime(testApp, admin, fixture, '2026-10-16', '19:30');
+      // 22:00: the evening one ends at 21:30 and its cleaning at 21:50.
+      await scheduleShowtime(testApp, admin, fixture, '2026-10-16', '22:00');
+
+      const options = (id: number) =>
+        get(id).then((response) =>
+          (
+            response.body.moveOptions as {
+              offsetMinutes: number;
+              startTime: string;
+              result: string;
+            }[]
+          ).map((option) => [option.offsetMinutes, option.startTime, option.result]),
+        );
+      expect(await options(evening.id)).toEqual([
+        [-30, '19:00', 'available'],
+        [-15, '19:15', 'available'],
+        [15, '19:45', 'conflict'],
+        [30, '20:00', 'conflict'],
+        [60, '20:30', 'conflict'],
+      ]);
+      expect(await options(opening.id)).toEqual([
+        [-30, '11:30', 'outside_opening_hours'],
+        [-15, '11:45', 'outside_opening_hours'],
+        [15, '12:15', 'available'],
+        [30, '12:30', 'available'],
+        [60, '13:00', 'available'],
+      ]);
+      const option = (await get(evening.id)).body.moveOptions[0];
+      expect(option).toEqual({
+        offsetMinutes: -30,
+        cinemaDate: '2026-10-16',
+        startTime: '19:00',
+        startsAt: '2026-10-16T19:00:00+03:00',
+        result: 'available',
+      });
+      // A started showtime cannot be moved: no options.
+      await moveClockTo('2026-10-16T12:05:00+03:00');
+      expect((await get(opening.id)).body.moveOptions).toEqual([]);
+    });
+
+    it('orders the hall rows by name with numbers in number order (Hall 2 before Hall 10)', async () => {
+      const fixture = await createSchedulingFixture(testApp, admin);
+      await testApp.knex('halls').where({ id: fixture.hallId }).update({ name: 'Hall 1' });
+      for (const name of ['Hall 10', 'Hall 2', 'hall 3', 'VIP']) {
+        const id = await createHall(testApp, admin.authorization, fixture.theaterId, name);
+        await setHallStatus(testApp, admin.authorization, id, 'active');
+      }
+      const day = await timeline({ theaterId: fixture.theaterId, date: '2026-10-16' });
+      expect((day.body.halls as { name: string }[]).map((hall) => hall.name)).toEqual([
+        'Hall 1',
+        'Hall 2',
+        'hall 3',
+        'Hall 10',
+        'VIP',
+      ]);
     });
 
     it("follows the hall's layout for the from price", async () => {

@@ -25,19 +25,23 @@ import {
   toShowtimeBatchResponse,
   toShowtimeTimelineResponse,
 } from './showtime-response.mapper';
+import { MediaService } from '../media/media.service';
 import { ShowtimesService } from './showtimes.service';
 
 @ApiTags('Admin: showtimes')
 @Controller('admin/showtimes')
 export class AdminShowtimesController {
-  constructor(private readonly showtimes: ShowtimesService) {}
+  constructor(
+    private readonly showtimes: ShowtimesService,
+    private readonly media: MediaService,
+  ) {}
 
   @Get()
   @Admin()
   @ApiOperation({
     summary: "A theater's showtime timeline for one cinema date",
     description:
-      "Admin only: the Showtimes page (PRD A5). For one theater and cinema date (06:00 to 06:00 Cairo time): the date's opening hours (`window`, null when closed), the hall rows (every active hall, plus any other hall with a showtime that date, by name), and a page of the showtimes by start, scheduled and cancelled, with `hallId` and `status` filters. Cursor-paged.",
+      "Admin only: the Showtimes page (PRD A5). For one theater and cinema date (06:00 to 06:00 Cairo time): the date's opening hours (`window`, null when closed), the hall rows (every active hall, plus any other hall with a showtime that date, by name with numbers in number order: Hall 2 before Hall 10; `seatCount` is the small number under the name), the week strip (`days`), and a page of the showtimes by start, scheduled and cancelled, each with `seatsSold` and `soldShare` (the sold bar) and its hall's `format`, with `hallId` and `status` filters. Cursor-paged: 20 by default, up to `limit=100`; follow `nextCursor` for the rest of the day.",
   })
   @ApiOkResponse({
     type: ShowtimeTimelineResponse,
@@ -109,7 +113,12 @@ export class AdminShowtimesController {
   })
   @ApiErrorResponses('VALIDATION_FAILED', 'NOT_FOUND')
   async getShowtime(@Param() params: ShowtimeIdParams): Promise<AdminShowtimeDetailResponse> {
-    return toAdminShowtimeDetailResponse(await this.showtimes.get(params.id));
+    const showtime = await this.showtimes.get(params.id);
+    const poster = this.media.toImageResponse(
+      showtime.moviePoster ?? undefined,
+      `${showtime.movie.title} poster`,
+    );
+    return toAdminShowtimeDetailResponse(showtime, poster);
   }
 
   @Patch(':id')

@@ -486,6 +486,14 @@ export interface AutomaticRefund {
 }
 
 /** The ticket holders of a showtime as the repository reads them: confirmed bookings' contacts. */
+/** One showtime's confirmed bookings, summed (Postgres returns the sums and count as text). */
+export interface ShowtimeSalesRow {
+  readonly showtime_id: number;
+  readonly seats_sold: string | number;
+  readonly booking_count: string | number;
+  readonly revenue: string | number;
+}
+
 export interface TicketHolderRow {
   readonly id: number;
   readonly reference: string;

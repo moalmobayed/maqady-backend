@@ -7,7 +7,14 @@ import { AppError } from '../../common/errors/app-error';
 import { toPage } from '../../common/pagination/cursor';
 import type { PageRequest } from '../../common/pagination/types';
 import { Clock } from '../../common/time/clock';
-import { cinemaDateOf, formatCairoDisplay, formatCairoIso } from '../../common/time/time';
+import {
+  addDays,
+  addToInstant,
+  cairoWallClockOf,
+  cinemaDateOf,
+  formatCairoDisplay,
+  formatCairoIso,
+} from '../../common/time/time';
 import type { CalendarDate } from '../../common/time/types';
 import { CatalogReadService } from '../catalog/catalog-read.service';
 import type { MovieRef } from '../catalog/types';
@@ -24,8 +31,13 @@ import { ShowtimeReadService } from './showtime-read.service';
 import { pricesOf, toAdminShowtime, toShowtimeView } from './showtime-rows';
 import { runtimeOf, ShowtimeSchedulingService } from './showtime-scheduling.service';
 import { fitsWindow, showtimeSpan, startInstantFor } from './showtime-time';
+import { ShowtimeSalesService } from './showtime-sales.service';
 import { ShowtimeTicketHolderService } from './showtime-ticket-holder.service';
-import { SHOWTIME_GAP_CONSTRAINT } from './showtimes.constants';
+import {
+  MOVE_OFFSETS_MINUTES,
+  SHOWTIME_GAP_CONSTRAINT,
+  TIMELINE_WEEK_DAYS,
+} from './showtimes.constants';
 import { ShowtimesRepository } from './showtimes.repository';
 import { showtimeMovedSmsTemplate } from './templates/showtime-moved-sms.template';
 import { showtimeMovedTemplate } from './templates/showtime-moved.template';
@@ -38,6 +50,7 @@ import type {
   BatchOutcome,
   ConflictDetail,
   CreateShowtimesInput,
+  MoveOption,
   ShowtimeAuditDetails,
   ShowtimeChanges,
   ShowtimeCheckOutcome,
@@ -52,9 +65,13 @@ import type {
   ShowtimeTimeline,
   OpeningWindowDetail,
   ScheduleRequest,
+  TimelineDay,
   TimelineFilter,
   TimelineHall,
 } from './types';
+
+/** Hall rows by name, numbers in number order and case ignored: Hall 2, hall 3, Hall 10. */
+const HALL_NAME_ORDER = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 
 /** The price fields as the audit log names them, by zone. */
 const PRICE_FIELDS = { front: 'priceFront', middle: 'priceMiddle', back: 'priceBack' } as const;
@@ -82,6 +99,7 @@ export class ShowtimesService {
     private readonly catalog: CatalogReadService,
     private readonly cancellation: ShowtimeCancellationService,
     private readonly ticketHolders: ShowtimeTicketHolderService,
+    private readonly sales: ShowtimeSalesService,
     private readonly messaging: MessagingService,
     private readonly transactions: TransactionRepository,
     private readonly audit: AuditService,
@@ -102,7 +120,7 @@ export class ShowtimesService {
     const movie = await this.movieRef(input.movieId);
     return {
       movie: movieOf(movie),
-      hall: { id: target.hall.id, name: target.hall.name },
+      hall: { id: target.hall.id, name: target.hall.name, format: target.hall.format },
       theaterId: target.theater.id,
       startTime: input.startTime,
       results,
@@ -191,7 +209,8 @@ export class ShowtimesService {
           return {
             cinemaDate: check.cinemaDate,
             result: 'created',
-            showtime: this.adminView(row, target.hall, movie, now),
+            // Just created: nothing is sold yet.
+            showtime: this.adminView(row, target.hall, movie, now, 0),
             conflicts: [],
           };
         }
@@ -320,19 +339,33 @@ export class ShowtimesService {
     });
   }
 
-  /** `GET /admin/showtimes/{id}`: the manage panel, any status. */
+  /**
+   * `GET /admin/showtimes/{id}`: the manage panel, any status, with what it sold (seats, bookings,
+   * revenue), the movie's poster and the "Move start time" choices.
+   */
   async get(id: number): Promise<AdminShowtimeDetail> {
     const row = await this.showtimes.findById(id);
     if (!row) throw new AppError('NOT_FOUND');
     const theater = await this.theaters.findById(row.theater_id);
     if (!theater) throw new AppError('NOT_FOUND');
-    const view = await this.adminViewOf(row, this.clock.now());
-    return { ...view, theater: { id: theater.id, name: theater.name, status: theater.status } };
+    const now = this.clock.now();
+    const hall = await this.halls.findById(row.hall_id);
+    const movie = await this.movieRef(row.movie_id);
+    const sold = (await this.sales.salesOf([row.id])).get(row.id);
+    const view = this.adminView(row, hall ?? undefined, movie, now, sold?.seatsSold ?? 0);
+    return {
+      ...view,
+      theater: { id: theater.id, name: theater.name, status: theater.status },
+      moviePoster: movie.poster,
+      bookingCount: sold?.bookingCount ?? 0,
+      revenue: { amount: sold?.revenueAmount ?? 0, currency: row.currency },
+      moveOptions: view.movable ? await this.moveOptions(row, now) : [],
+    };
   }
 
   /**
    * `GET /admin/showtimes`: one theater's cinema date, its opening window, its halls (active ones
-   * and any with a showtime that date, by name) and a page of its showtimes by start. A fixed
+   * and any with a showtime that date, by name in number order) and a page of its showtimes by start. A fixed
    * number of queries whatever the page size.
    */
   async timeline(filter: TimelineFilter, page: PageRequest): Promise<ShowtimeTimeline> {
@@ -349,16 +382,28 @@ export class ShowtimesService {
     const halls = (await this.halls.listByTheaters([theater.id])).get(theater.id) ?? [];
     const hallsById = new Map(halls.map((hall) => [hall.id, hall]));
     const movies = await this.catalog.findMoviesByIds(rows.map((row) => row.movie_id));
+    const sold = await this.sales.salesOf(rows.map((row) => row.id));
     const now = this.clock.now();
+    const days = await this.weekOf(theater.id, filter.cinemaDate, now);
     const showtimePage = toPage(
       rows,
       page,
       total,
       (row) => ({ sortKey: row.starts_at.toISOString(), id: row.id }),
-      (row) => this.adminView(row, hallsById.get(row.hall_id), movies.get(row.movie_id), now),
+      (row) =>
+        this.adminView(
+          row,
+          hallsById.get(row.hall_id),
+          movies.get(row.movie_id),
+          now,
+          sold.get(row.id)?.seatsSold ?? 0,
+        ),
     );
     const timelineHalls: TimelineHall[] = halls
       .filter((hall) => hall.status === 'active' || hallIdsOnDate.has(hall.id))
+      .sort(
+        (first, second) => HALL_NAME_ORDER.compare(first.name, second.name) || first.id - second.id,
+      )
       .map((hall) => ({
         id: hall.id,
         name: hall.name,
@@ -371,6 +416,7 @@ export class ShowtimesService {
       window: day?.window ?? null,
       specialDateLabel: day?.specialDateLabel ?? null,
       halls: timelineHalls,
+      days,
       items: showtimePage.items,
       nextCursor: showtimePage.nextCursor,
       total: showtimePage.total,
@@ -456,7 +502,8 @@ export class ShowtimesService {
   private async adminViewOf(row: ShowtimeRow, now: Date): Promise<AdminShowtime> {
     const hall = await this.halls.findById(row.hall_id);
     const movie = await this.movieRef(row.movie_id);
-    return this.adminView(row, hall ?? undefined, movie, now);
+    const sold = (await this.sales.salesOf([row.id])).get(row.id);
+    return this.adminView(row, hall ?? undefined, movie, now, sold?.seatsSold ?? 0);
   }
 
   private adminView(
@@ -464,8 +511,52 @@ export class ShowtimesService {
     hall: HallSummary | undefined,
     movie: MovieRef | undefined,
     now: Date,
+    seatsSold: number,
   ): AdminShowtime {
-    return toAdminShowtime(toShowtimeView(row, hall), movie, now);
+    return toAdminShowtime(toShowtimeView(row, hall), movie, now, seatsSold);
+  }
+
+  /**
+   * The timeline's week strip: 7 cinema dates from today while `cinemaDate` is among them (the
+   * admin moves through this week), otherwise from `cinemaDate`; each with its scheduled
+   * showtimes, counted in one query.
+   */
+  private async weekOf(
+    theaterId: number,
+    cinemaDate: CalendarDate,
+    now: Date,
+  ): Promise<TimelineDay[]> {
+    const today = cinemaDateOf(now);
+    const thisWeek = cinemaDate >= today && cinemaDate <= addDays(today, TIMELINE_WEEK_DAYS - 1);
+    const first = thisWeek ? today : cinemaDate;
+    const dates = Array.from({ length: TIMELINE_WEEK_DAYS }, (_, index) => addDays(first, index));
+    const counts = await this.showtimes.countScheduledByDate(theaterId, first, dates.at(-1)!);
+    const byDate = new Map(counts.map((row) => [row.cinema_date, Number(row.showtime_count)]));
+    return dates.map((date) => ({ cinemaDate: date, showtimeCount: byDate.get(date) ?? 0 }));
+  }
+
+  /**
+   * The "Move start time" choices of a movable showtime: each offset of `MOVE_OFFSETS_MINUTES`
+   * from its start, judged by the checks a move runs (the start exists that night and is in the
+   * future, the opening hours, 20 minutes from the hall's other showtimes, this one left out).
+   * None when its movie or hall no longer allows scheduling. A fixed number of checks.
+   */
+  private async moveOptions(row: ShowtimeRow, now: Date): Promise<MoveOption[]> {
+    const target = await this.scheduling.resolveForRead(row.movie_id, row.hall_id);
+    if (this.scheduling.notSchedulableReasons(target, true).length > 0) return [];
+    const options: MoveOption[] = [];
+    for (const offsetMinutes of MOVE_OFFSETS_MINUTES) {
+      const startsAt = addToInstant(row.starts_at, { minutes: offsetMinutes });
+      const cinemaDate = cinemaDateOf(startsAt);
+      const startTime = cairoWallClockOf(startsAt);
+      const [check] = await this.scheduling.checkDates(target, [cinemaDate], startTime, {
+        now,
+        withSuggestions: false,
+        excludeShowtimeId: row.id,
+      });
+      options.push({ offsetMinutes, cinemaDate, startTime, startsAt, result: check!.result });
+    }
+    return options;
   }
 
   private async movieRef(id: number): Promise<MovieRef> {

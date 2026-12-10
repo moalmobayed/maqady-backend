@@ -7,6 +7,15 @@ export const SUGGESTION_STEP_MINUTES = 5;
 /** At most this many suggestions per date that doesn't fit. */
 export const MAX_SUGGESTIONS = 3;
 
+/** The manage panel's "Move start time" choices, in minutes from the current start. */
+export const MOVE_OFFSETS_MINUTES = [-30, -15, 15, 30, 60] as const;
+
+/** The timeline's week strip: this many cinema dates. */
+export const TIMELINE_WEEK_DAYS = 7;
+
+/** Sold shares are rounded to this many decimals (0.0156 is 1.56 %), as the Overview's are. */
+export const SOLD_SHARE_DECIMALS = 4;
+
 /** A dry run or a batch takes 1 to this many dates. */
 export const MAX_BATCH_DATES = 31;
 

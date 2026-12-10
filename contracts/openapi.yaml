@@ -17926,7 +17926,7 @@ paths:
       security: []
   /admin/showtimes:
     get:
-      description: 'Admin only: the Showtimes page (PRD A5). For one theater and cinema date (06:00 to 06:00 Cairo time): the date''s opening hours (`window`, null when closed), the hall rows (every active hall, plus any other hall with a showtime that date, by name), and a page of the showtimes by start, scheduled and cancelled, with `hallId` and `status` filters. Cursor-paged.'
+      description: 'Admin only: the Showtimes page (PRD A5). For one theater and cinema date (06:00 to 06:00 Cairo time): the date''s opening hours (`window`, null when closed), the hall rows (every active hall, plus any other hall with a showtime that date, by name with numbers in number order: Hall 2 before Hall 10; `seatCount` is the small number under the name), the week strip (`days`), and a page of the showtimes by start, scheduled and cancelled, each with `seatsSold` and `soldShare` (the sold bar) and its hall''s `format`, with `hallId` and `status` filters. Cursor-paged: 20 by default, up to `limit=100`; follow `nextCursor` for the rest of the day.'
       operationId: listShowtimes
       parameters:
         - name: cursor
@@ -35867,6 +35867,22 @@ components:
         - name
         - status
         - seatCount
+    TimelineDayResponse:
+      type: object
+      properties:
+        cinemaDate:
+          type: string
+          format: date
+          nullable: false
+          example: '2026-10-15'
+        showtimeCount:
+          type: integer
+          minimum: 0
+          example: 14
+          description: Scheduled showtimes that cinema date; cancelled ones are not counted.
+      required:
+        - cinemaDate
+        - showtimeCount
     ShowtimeMovieRefResponse:
       type: object
       properties:
@@ -35902,6 +35918,28 @@ components:
         - status
         - runtimeMinutes
         - ageRating
+    AdminShowtimeHallResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 3
+          description: Hall id.
+        name:
+          type: string
+          nullable: false
+          example: Hall 3
+          description: Hall name.
+        format:
+          nullable: false
+          example: imax
+          description: The hall's current projection format (the list's Format column). A label only.
+          allOf:
+            - $ref: '#/components/schemas/HallFormat'
+      required:
+        - id
+        - name
+        - format
     ShowtimeCancelReason:
       type: string
       enum:
@@ -35926,9 +35964,9 @@ components:
           example: 1
           description: The theater.
         hall:
-          description: The hall.
+          description: The hall, with its format.
           allOf:
-            - $ref: '#/components/schemas/ShowtimeHallRefResponse'
+            - $ref: '#/components/schemas/AdminShowtimeHallResponse'
         startsAt:
           type: string
           format: date-time
@@ -35990,6 +36028,18 @@ components:
           maximum: 300
           example: 190
           description: 'Seats for sale: the hall''s seat count when scheduled, refreshed for upcoming showtimes when the hall layout is saved.'
+        seatsSold:
+          type: integer
+          minimum: 0
+          example: 134
+          description: Seats of its Confirmed and Completed bookings ("134 / 210"; the sold bar). Held and refunded seats are not counted.
+        soldShare:
+          type: number
+          nullable: true
+          minimum: 0
+          maximum: 1
+          example: 0.6381
+          description: '`seatsSold ÷ seatCapacity`, rounded to 4 decimals (0.6381 is 64 %): the "Sold" percentage and the panel''s occupancy. Null for a showtime without seats.'
         hasStarted:
           type: boolean
           example: false
@@ -36034,6 +36084,8 @@ components:
         - prices
         - fromPrice
         - seatCapacity
+        - seatsSold
+        - soldShare
         - hasStarted
         - hasEnded
         - movable
@@ -36070,6 +36122,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TimelineHallResponse'
+        days:
+          nullable: false
+          description: 'The week strip: 7 cinema dates with each one''s scheduled showtimes, from today while `date` is among them, from `date` otherwise. Whatever the filters and the page.'
+          type: array
+          items:
+            $ref: '#/components/schemas/TimelineDayResponse'
         items:
           nullable: false
           description: This page of the showtimes, scheduled and cancelled, by start.
@@ -36092,6 +36150,7 @@ components:
         - window
         - specialDateLabel
         - halls
+        - days
         - items
         - nextCursor
         - total
@@ -36274,6 +36333,93 @@ components:
         - results
         - createdCount
         - skippedCount
+    ShowtimeDetailMovieResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 12
+          description: Movie id.
+        title:
+          type: string
+          nullable: false
+          example: The Nile Light
+          description: Title.
+        status:
+          nullable: false
+          example: now_showing
+          description: The movie status now. Only a Now showing movie can be scheduled or moved.
+          allOf:
+            - $ref: '#/components/schemas/CatalogMovieStatus'
+        runtimeMinutes:
+          type: integer
+          nullable: true
+          example: 128
+          description: 'The movie''s runtime now. A showtime keeps the runtime it was scheduled (or last moved) with: compare `endsAt − startsAt`.'
+        ageRating:
+          nullable: false
+          example: 12+
+          description: Age certificate.
+          allOf:
+            - $ref: '#/components/schemas/AgeRating'
+        poster:
+          nullable: true
+          description: The movie's poster for the panel's header; null when it has none.
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/Image'
+      required:
+        - id
+        - title
+        - status
+        - runtimeMinutes
+        - ageRating
+        - poster
+    ShowtimeCheckResult:
+      type: string
+      enum:
+        - available
+        - conflict
+        - outside_opening_hours
+        - time_does_not_exist
+        - in_past
+      description: The check a move to this start would fail first, as in `POST /admin/showtime-checks` (the showtime itself left out of the conflicts); `available` when it would succeed. Show the others disabled.
+    MoveOptionResponse:
+      type: object
+      properties:
+        offsetMinutes:
+          type: integer
+          example: -15
+          description: 'Minutes from the current start: -30, -15, +15, +30 or +60.'
+        cinemaDate:
+          type: string
+          format: date
+          nullable: false
+          example: '2026-10-15'
+          description: 'The cinema date of the new start: send it with `startTime` to `PATCH /admin/showtimes/{id}` (a move past 06:00 changes it).'
+        startTime:
+          type: string
+          nullable: false
+          example: '14:15'
+          description: Cairo wall clock of the new start, `HH:mm`.
+        startsAt:
+          type: string
+          format: date-time
+          nullable: false
+          example: '2026-10-15T14:15:00+03:00'
+          description: The new start, Cairo offset.
+        result:
+          nullable: false
+          example: available
+          description: The check a move to this start would fail first, as in `POST /admin/showtime-checks` (the showtime itself left out of the conflicts); `available` when it would succeed. Show the others disabled.
+          allOf:
+            - $ref: '#/components/schemas/ShowtimeCheckResult'
+      required:
+        - offsetMinutes
+        - cinemaDate
+        - startTime
+        - startsAt
+        - result
     AdminShowtimeDetailResponse:
       type: object
       properties:
@@ -36281,18 +36427,14 @@ components:
           type: integer
           example: 81
           description: Showtime id.
-        movie:
-          description: The movie.
-          allOf:
-            - $ref: '#/components/schemas/ShowtimeMovieRefResponse'
         theaterId:
           type: integer
           example: 1
           description: The theater.
         hall:
-          description: The hall.
+          description: The hall, with its format.
           allOf:
-            - $ref: '#/components/schemas/ShowtimeHallRefResponse'
+            - $ref: '#/components/schemas/AdminShowtimeHallResponse'
         startsAt:
           type: string
           format: date-time
@@ -36354,6 +36496,18 @@ components:
           maximum: 300
           example: 190
           description: 'Seats for sale: the hall''s seat count when scheduled, refreshed for upcoming showtimes when the hall layout is saved.'
+        seatsSold:
+          type: integer
+          minimum: 0
+          example: 134
+          description: Seats of its Confirmed and Completed bookings ("134 / 210"; the sold bar). Held and refunded seats are not counted.
+        soldShare:
+          type: number
+          nullable: true
+          minimum: 0
+          maximum: 1
+          example: 0.6381
+          description: '`seatsSold ÷ seatCapacity`, rounded to 4 decimals (0.6381 is 64 %): the "Sold" percentage and the panel''s occupancy. Null for a showtime without seats.'
         hasStarted:
           type: boolean
           example: false
@@ -36382,13 +36536,31 @@ components:
           nullable: false
           example: '2026-10-10T11:05:00+03:00'
           description: Last change.
+        movie:
+          description: The movie, with its poster.
+          allOf:
+            - $ref: '#/components/schemas/ShowtimeDetailMovieResponse'
         theater:
           description: The theater.
           allOf:
             - $ref: '#/components/schemas/ShowtimeTheaterRefResponse'
+        bookingCount:
+          type: integer
+          minimum: 0
+          example: 64
+          description: Its Confirmed and Completed bookings ("View 64 bookings").
+        revenue:
+          description: The total of those bookings (the panel's Revenue), before any refund.
+          allOf:
+            - $ref: '#/components/schemas/MoneyResponse'
+        moveOptions:
+          nullable: false
+          description: 'The "Move start time" choices, by offset: empty unless the showtime can be moved (`movable`) and its movie and hall still allow scheduling.'
+          type: array
+          items:
+            $ref: '#/components/schemas/MoveOptionResponse'
       required:
         - id
-        - movie
         - theaterId
         - hall
         - startsAt
@@ -36402,13 +36574,19 @@ components:
         - prices
         - fromPrice
         - seatCapacity
+        - seatsSold
+        - soldShare
         - hasStarted
         - hasEnded
         - movable
         - cancellable
         - createdAt
         - updatedAt
+        - movie
         - theater
+        - bookingCount
+        - revenue
+        - moveOptions
     UpdateShowtimeRequest:
       type: object
       properties:
@@ -36482,15 +36660,6 @@ components:
         - hallId
         - dates
         - startTime
-    ShowtimeCheckResult:
-      type: string
-      enum:
-        - available
-        - conflict
-        - outside_opening_hours
-        - time_does_not_exist
-        - in_past
-      description: 'The first check that fails, in this order: `time_does_not_exist` (the clocks skip the start that night, summer time), `in_past`, `outside_opening_hours` (also a closed date or one without hours), `conflict` (closer than 20 minutes to another showtime in the hall); else `available`.'
     SuggestedStartResponse:
       type: object
       properties:
@@ -36576,9 +36745,9 @@ components:
           allOf:
             - $ref: '#/components/schemas/ShowtimeMovieRefResponse'
         hall:
-          description: The hall.
+          description: The hall, with its format.
           allOf:
-            - $ref: '#/components/schemas/ShowtimeHallRefResponse'
+            - $ref: '#/components/schemas/AdminShowtimeHallResponse'
         theaterId:
           type: integer
           example: 1

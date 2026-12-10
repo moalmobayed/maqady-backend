@@ -4,6 +4,7 @@ import { cairoWallClockOf } from '../../common/time/time';
 import type { MovieRef } from '../catalog/types';
 import type { HallSummary } from '../halls/types';
 import type { ZonePrices } from '../theaters/types';
+import { SOLD_SHARE_DECIMALS } from './showtimes.constants';
 import { fromPrice } from './showtime-time';
 import type { AdminShowtime, BusySlot, BusySlotRow, ShowtimeRow, ShowtimeView } from './types';
 
@@ -44,11 +45,22 @@ export function toShowtimeView(row: ShowtimeRow, hall: HallSummary | undefined):
   };
 }
 
-/** A showtime as the admin timeline and manage panel show it, judged at `now`. */
+/** `seatsSold ÷ seatCapacity`, rounded to `SOLD_SHARE_DECIMALS`; null without seats. */
+export function soldShareOf(seatsSold: number, seatCapacity: number): number | null {
+  if (seatCapacity === 0) return null;
+  const scale = 10 ** SOLD_SHARE_DECIMALS;
+  return Math.round((seatsSold / seatCapacity) * scale) / scale;
+}
+
+/**
+ * A showtime as the admin timeline and manage panel show it, judged at `now`, with the seats its
+ * Confirmed and Completed bookings hold.
+ */
 export function toAdminShowtime(
   view: ShowtimeView,
   movie: MovieRef | undefined,
   now: Date,
+  seatsSold: number,
 ): AdminShowtime {
   if (!movie) throw new AppError('INTERNAL', 'A showtime references a movie that does not exist.');
   const hasStarted = view.startsAt.getTime() <= now.getTime();
@@ -68,6 +80,8 @@ export function toAdminShowtime(
     hasEnded,
     movable: scheduled && !hasStarted,
     cancellable: scheduled && !hasEnded,
+    seatsSold,
+    soldShare: soldShareOf(seatsSold, view.seatCapacity),
   };
 }
 

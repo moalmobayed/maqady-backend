@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { MediaModule } from '../media/media.module';
 import { CatalogModule } from '../catalog/catalog.module';
 import { HallsModule } from '../halls/halls.module';
 import { SeatAvailabilityService } from '../seating/seat-availability.service';
@@ -14,6 +15,7 @@ import { ShowtimeLifecycleHooks } from './showtime-lifecycle.hooks';
 import { ShowtimeReadService } from './showtime-read.service';
 import { ShowtimeSchedulingService } from './showtime-scheduling.service';
 import { ShowtimeSeatClaimService } from './showtime-seat-claim.service';
+import { RegisteredShowtimeSales, ShowtimeSalesService } from './showtime-sales.service';
 import {
   RegisteredTicketHolders,
   ShowtimeTicketHolderService,
@@ -36,7 +38,7 @@ import { ShowtimesService } from './showtimes.service';
  *   module has no effect.
  */
 @Module({
-  imports: [TheatersModule, HallsModule, CatalogModule, SeatingModule],
+  imports: [TheatersModule, HallsModule, CatalogModule, SeatingModule, MediaModule],
   controllers: [AdminShowtimesController, AdminShowtimeChecksController],
   providers: [
     ShowtimesRepository,
@@ -50,6 +52,9 @@ import { ShowtimesService } from './showtimes.service';
     // U11: the confirmed bookings' contacts, from the source bookings registers at boot.
     RegisteredTicketHolders,
     { provide: ShowtimeTicketHolderService, useExisting: RegisteredTicketHolders },
+    // The admin reads' sold seats, bookings and revenue, from the source bookings registers.
+    RegisteredShowtimeSales,
+    { provide: ShowtimeSalesService, useExisting: RegisteredShowtimeSales },
     // U10: live seat claims from seating, judged by their stored expiry (HALL_IN_USE).
     { provide: ShowtimeSeatClaimService, useExisting: SeatAvailabilityService },
   ],
@@ -60,6 +65,7 @@ import { ShowtimesService } from './showtimes.service';
     ShowtimeTicketHolderService,
     RegisteredTicketHolders,
     ShowtimeSeatClaimService,
+    RegisteredShowtimeSales,
   ],
 })
 export class ShowtimesModule {}

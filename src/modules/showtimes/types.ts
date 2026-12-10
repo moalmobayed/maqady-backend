@@ -4,6 +4,7 @@ import type { Currency, Money } from '../../common/money/types';
 import type { CalendarDate } from '../../common/time/types';
 import type { MovieRef, MovieSchedulingInfo } from '../catalog/types';
 import type { HallFormat, HallSummary } from '../halls/types';
+import type { StoredImage } from '../media/types';
 import type { OpeningWindow, TheaterStatus, TheaterSummary, ZonePrices } from '../theaters/types';
 import type {
   BATCH_RESULTS,
@@ -234,6 +235,7 @@ export interface ShowtimeChanges {
 export interface HallRef {
   readonly id: number;
   readonly name: string;
+  readonly format: HallFormat;
 }
 
 /**
@@ -271,6 +273,41 @@ export interface AdminShowtime extends ShowtimeView {
   readonly movable: boolean;
   /** Scheduled and not ended: it can be cancelled. */
   readonly cancellable: boolean;
+  /** Seats of its Confirmed and Completed bookings. */
+  readonly seatsSold: number;
+  /** `seatsSold ÷ seatCapacity`, rounded; null for a showtime without seats. */
+  readonly soldShare: number | null;
+}
+
+/** What one showtime sold: its Confirmed and Completed bookings (the sales seam). */
+export interface ShowtimeSales {
+  readonly seatsSold: number;
+  readonly bookingCount: number;
+  /** In the showtime's currency's minor units. */
+  readonly revenueAmount: number;
+}
+
+/** One "Move start time" choice of the manage panel, judged like a real move. */
+export interface MoveOption {
+  readonly offsetMinutes: number;
+  readonly cinemaDate: CalendarDate;
+  /** Cairo wall clock of the new start, `HH:mm`. */
+  readonly startTime: string;
+  readonly startsAt: Date;
+  readonly result: CheckResult;
+}
+
+/** One day of the timeline's week strip. */
+export interface TimelineDay {
+  readonly cinemaDate: CalendarDate;
+  /** Scheduled showtimes that day (cancelled ones are not counted). */
+  readonly showtimeCount: number;
+}
+
+/** A week-strip count as Postgres returns it (the count as text). */
+export interface ScheduledCountRow {
+  readonly cinema_date: CalendarDate;
+  readonly showtime_count: string | number;
 }
 
 /** A theater as the admin showtime responses name it. */
@@ -283,6 +320,13 @@ export interface ShowtimeTheater {
 /** `GET /admin/showtimes/{id}`: the manage panel. */
 export interface AdminShowtimeDetail extends AdminShowtime {
   readonly theater: ShowtimeTheater;
+  readonly moviePoster: StoredImage | null;
+  /** Confirmed and Completed bookings. */
+  readonly bookingCount: number;
+  /** Their total. */
+  readonly revenue: Money;
+  /** Empty unless the showtime can be moved (`movable`) and its movie and hall still allow it. */
+  readonly moveOptions: readonly MoveOption[];
 }
 
 /** `GET /admin/showtimes` filters: one theater's cinema date. */
@@ -308,6 +352,8 @@ export interface ShowtimeTimeline {
   readonly window: OpeningWindow | null;
   readonly specialDateLabel: string | null;
   readonly halls: readonly TimelineHall[];
+  /** 7 cinema dates: from today while `cinemaDate` is among them, from `cinemaDate` otherwise. */
+  readonly days: readonly TimelineDay[];
   readonly items: readonly AdminShowtime[];
   readonly nextCursor: string | null;
   readonly total: number;

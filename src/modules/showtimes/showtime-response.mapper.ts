@@ -2,13 +2,16 @@ import { MoneyResponse } from '../../common/money/dto/money-response.dto';
 import type { Money } from '../../common/money/types';
 import { formatCairoIso } from '../../common/time/time';
 import type { OpeningWindow, ZonePrices } from '../theaters/types';
+import type { ImageResponse } from '../media/dto/image.response';
 import {
   AdminShowtimeDetailResponse,
+  MoveOptionResponse,
+  ShowtimeDetailMovieResponse,
   ShowtimeTheaterRefResponse,
 } from './dto/admin-showtime-detail.response';
 import {
   AdminShowtimeResponse,
-  ShowtimeHallRefResponse,
+  AdminShowtimeHallResponse,
   ShowtimeMovieRefResponse,
 } from './dto/admin-showtime.response';
 import { OpeningWindowResponse } from './dto/opening-window.response';
@@ -16,7 +19,11 @@ import { BatchItemResponse, ShowtimeBatchResponse } from './dto/showtime-batch.r
 import { DateCheckResponse, ShowtimeCheckResponse } from './dto/showtime-check.response';
 import { ShowtimeConflictResponse } from './dto/showtime-conflict.response';
 import { ShowtimePricesResponse } from './dto/showtime-prices.response';
-import { ShowtimeTimelineResponse, TimelineHallResponse } from './dto/showtime-timeline.response';
+import {
+  ShowtimeTimelineResponse,
+  TimelineDayResponse,
+  TimelineHallResponse,
+} from './dto/showtime-timeline.response';
 import { SuggestedStartResponse } from './dto/suggested-start.response';
 import type {
   AdminShowtime,
@@ -55,8 +62,12 @@ function toMovieRefResponse(movie: ShowtimeMovie): ShowtimeMovieRefResponse {
   });
 }
 
-function toHallRefResponse(hall: HallRef): ShowtimeHallRefResponse {
-  return Object.assign(new ShowtimeHallRefResponse(), { id: hall.id, name: hall.name });
+function toHallRefResponse(hall: HallRef): AdminShowtimeHallResponse {
+  return Object.assign(new AdminShowtimeHallResponse(), {
+    id: hall.id,
+    name: hall.name,
+    format: hall.format,
+  });
 }
 
 function toTheaterRefResponse(theater: ShowtimeTheater): ShowtimeTheaterRefResponse {
@@ -90,7 +101,11 @@ function showtimeFields(showtime: AdminShowtime): AdminShowtimeResponse {
     id: showtime.id,
     movie: toMovieRefResponse(showtime.movie),
     theaterId: showtime.theaterId,
-    hall: toHallRefResponse({ id: showtime.hallId, name: showtime.hallName }),
+    hall: toHallRefResponse({
+      id: showtime.hallId,
+      name: showtime.hallName,
+      format: showtime.hallFormat,
+    }),
     startsAt: formatCairoIso(showtime.startsAt),
     endsAt: formatCairoIso(showtime.endsAt),
     cleaningEndsAt: formatCairoIso(showtime.cleaningEndsAt),
@@ -106,6 +121,8 @@ function showtimeFields(showtime: AdminShowtime): AdminShowtimeResponse {
     hasEnded: showtime.hasEnded,
     movable: showtime.movable,
     cancellable: showtime.cancellable,
+    seatsSold: showtime.seatsSold,
+    soldShare: showtime.soldShare,
     createdAt: formatCairoIso(showtime.createdAt),
     updatedAt: formatCairoIso(showtime.updatedAt),
   };
@@ -115,12 +132,27 @@ export function toAdminShowtimeResponse(showtime: AdminShowtime): AdminShowtimeR
   return Object.assign(new AdminShowtimeResponse(), showtimeFields(showtime));
 }
 
+/** The manage panel; `poster` is the movie's poster as the media service serves it. */
 export function toAdminShowtimeDetailResponse(
   showtime: AdminShowtimeDetail,
+  poster: ImageResponse | null,
 ): AdminShowtimeDetailResponse {
+  const fields = showtimeFields(showtime);
   return Object.assign(new AdminShowtimeDetailResponse(), {
-    ...showtimeFields(showtime),
+    ...fields,
+    movie: Object.assign(new ShowtimeDetailMovieResponse(), { ...fields.movie, poster }),
     theater: toTheaterRefResponse(showtime.theater),
+    bookingCount: showtime.bookingCount,
+    revenue: toMoneyResponse(showtime.revenue),
+    moveOptions: showtime.moveOptions.map((option) =>
+      Object.assign(new MoveOptionResponse(), {
+        offsetMinutes: option.offsetMinutes,
+        cinemaDate: option.cinemaDate,
+        startTime: option.startTime,
+        startsAt: formatCairoIso(option.startsAt),
+        result: option.result,
+      }),
+    ),
   });
 }
 
@@ -179,6 +211,12 @@ export function toShowtimeTimelineResponse(timeline: ShowtimeTimeline): Showtime
         name: hall.name,
         status: hall.status,
         seatCount: hall.seatCount,
+      }),
+    ),
+    days: timeline.days.map((day) =>
+      Object.assign(new TimelineDayResponse(), {
+        cinemaDate: day.cinemaDate,
+        showtimeCount: day.showtimeCount,
       }),
     ),
     items: timeline.items.map(toAdminShowtimeResponse),

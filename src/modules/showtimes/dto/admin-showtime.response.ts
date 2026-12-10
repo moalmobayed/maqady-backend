@@ -1,6 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { MoneyResponse } from '../../../common/money/dto/money-response.dto';
 import { AGE_RATINGS, MOVIE_STATUSES } from '../../catalog/enums';
+import { HALL_FORMATS } from '../../halls/enums';
+import type { HallFormat } from '../../halls/types';
 import type { AgeRating, MovieStatus } from '../../catalog/types';
 import { CANCEL_REASONS, SHOWTIME_STATUSES } from '../enums';
 import type { CancelReason, ShowtimeStatus } from '../types';
@@ -51,6 +53,18 @@ export class ShowtimeHallRefResponse {
   name!: string;
 }
 
+/** The hall of a showtime on the admin screens: with its format. */
+export class AdminShowtimeHallResponse extends ShowtimeHallRefResponse {
+  @ApiProperty({
+    enum: HALL_FORMATS,
+    enumName: 'HallFormat',
+    nullable: false,
+    example: 'imax',
+    description: "The hall's current projection format (the list's Format column). A label only.",
+  })
+  format!: HallFormat;
+}
+
 /** A showtime as the admin timeline and the manage panel show it (PRD A5). */
 export class AdminShowtimeResponse {
   @ApiProperty({ type: 'integer', example: 81, description: 'Showtime id.' })
@@ -62,8 +76,8 @@ export class AdminShowtimeResponse {
   @ApiProperty({ type: 'integer', example: 1, description: 'The theater.' })
   theaterId!: number;
 
-  @ApiProperty({ type: () => ShowtimeHallRefResponse, description: 'The hall.' })
-  hall!: ShowtimeHallRefResponse;
+  @ApiProperty({ type: () => AdminShowtimeHallResponse, description: 'The hall, with its format.' })
+  hall!: AdminShowtimeHallResponse;
 
   @ApiProperty({
     type: String,
@@ -159,6 +173,26 @@ export class AdminShowtimeResponse {
       "Seats for sale: the hall's seat count when scheduled, refreshed for upcoming showtimes when the hall layout is saved.",
   })
   seatCapacity!: number;
+
+  @ApiProperty({
+    type: 'integer',
+    minimum: 0,
+    example: 134,
+    description:
+      'Seats of its Confirmed and Completed bookings ("134 / 210"; the sold bar). Held and refunded seats are not counted.',
+  })
+  seatsSold!: number;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    minimum: 0,
+    maximum: 1,
+    example: 0.6381,
+    description:
+      '`seatsSold ÷ seatCapacity`, rounded to 4 decimals (0.6381 is 64 %): the "Sold" percentage and the panel\'s occupancy. Null for a showtime without seats.',
+  })
+  soldShare!: number | null;
 
   @ApiProperty({ type: Boolean, example: false, description: 'The start has passed.' })
   hasStarted!: boolean;

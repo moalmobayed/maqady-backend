@@ -3,12 +3,14 @@ import type { Knex } from 'knex';
 import { TransactionContext } from '../../common/database/transaction-context';
 import { AppError } from '../../common/errors/app-error';
 import type { PageRequest } from '../../common/pagination/types';
+import type { CalendarDate } from '../../common/time/types';
 import { HALL_SCHEDULE_LOCK_PREFIX } from './showtimes.constants';
 import type {
   BusySlotRow,
   NewShowtimeRow,
   NextShowtimeFilter,
   ScheduledMovieDateRow,
+  ScheduledCountRow,
   ScheduledShowtimeFilter,
   ShowtimeRow,
   ShowtimeRowUpdate,
@@ -162,6 +164,24 @@ export class ShowtimesRepository {
   async countTimeline(filter: TimelineFilter): Promise<number> {
     const row = await this.timeline(filter).count<{ count: number }[]>({ count: 'id' }).first();
     return row?.count ?? 0;
+  }
+
+  /**
+   * How many scheduled showtimes a theater has on each cinema date from `from` to `to` (both
+   * included), one row per date that has any (the timeline's week strip). By
+   * `idx_showtimes_theater_id_cinema_date_starts_at`.
+   */
+  async countScheduledByDate(
+    theaterId: number,
+    from: CalendarDate,
+    to: CalendarDate,
+  ): Promise<ScheduledCountRow[]> {
+    return this.showtimes()
+      .select<ScheduledCountRow[]>('cinema_date')
+      .count({ showtime_count: 'id' })
+      .where({ theater_id: theaterId, status: 'scheduled' })
+      .whereBetween('cinema_date', [from, to])
+      .groupBy('cinema_date');
   }
 
   /** The halls that have a showtime (any status) on a theater's cinema date. */

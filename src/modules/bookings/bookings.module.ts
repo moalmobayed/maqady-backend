@@ -24,6 +24,7 @@ import { BookingReadService } from './booking-read.service';
 import { BookingRefundsService } from './booking-refunds.service';
 import { BookingResponseMapper } from './booking-response.mapper';
 import { BookingShowtimeService } from './booking-showtime.service';
+import { BookingShowtimeSales } from './booking-showtime-sales.service';
 import { BookingTicketHolders } from './booking-ticket-holders.service';
 import { BookingTicketsController } from './booking-tickets.controller';
 import { BookingViews } from './booking-views.service';
@@ -119,6 +120,7 @@ import { TicketsService } from './tickets.service';
     SettlementService,
     SettleFirstInterceptor,
     BookingTicketHolders,
+    BookingShowtimeSales,
     BookingTemplatesRegistrar,
     MyBookingsService,
     BookingHistoryService,

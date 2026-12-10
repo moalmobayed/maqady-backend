@@ -204,6 +204,7 @@ describe('HoldsService', () => {
       confirmedOrLiveHeldIdsOf: logged('showtime bookings', []),
       applyEdit: logged('apply edit', undefined),
       replaceSeats: logged('replace seats', undefined),
+      salesOfShowtimes: jest.fn(),
     };
     showtimes = {
       lockedContext: logged('lock showtime', CONTEXT),

@@ -33,6 +33,20 @@ export class TimelineHallResponse {
 }
 
 /** `GET /admin/showtimes`: one theater's cinema date on the scheduling timeline (PRD A5). */
+/** One day of the timeline's week strip ("THU 15 · 14 shows"). */
+export class TimelineDayResponse {
+  @ApiProperty({ type: String, format: 'date', nullable: false, example: '2026-10-15' })
+  cinemaDate!: string;
+
+  @ApiProperty({
+    type: 'integer',
+    minimum: 0,
+    example: 14,
+    description: 'Scheduled showtimes that cinema date; cancelled ones are not counted.',
+  })
+  showtimeCount!: number;
+}
+
 export class ShowtimeTimelineResponse {
   @ApiProperty({ type: () => ShowtimeTheaterRefResponse, description: 'The theater.' })
   theater!: ShowtimeTheaterRefResponse;
@@ -70,6 +84,15 @@ export class ShowtimeTimelineResponse {
       'The rows: every active hall, and any other hall with a showtime that date, by name.',
   })
   halls!: TimelineHallResponse[];
+
+  @ApiProperty({
+    type: () => TimelineDayResponse,
+    isArray: true,
+    nullable: false,
+    description:
+      "The week strip: 7 cinema dates with each one's scheduled showtimes, from today while `date` is among them, from `date` otherwise. Whatever the filters and the page.",
+  })
+  days!: TimelineDayResponse[];
 
   @ApiProperty({
     type: () => AdminShowtimeResponse,

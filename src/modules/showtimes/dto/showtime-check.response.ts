@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { CHECK_RESULTS } from '../enums';
 import type { CheckResult } from '../types';
-import { ShowtimeHallRefResponse, ShowtimeMovieRefResponse } from './admin-showtime.response';
+import { AdminShowtimeHallResponse, ShowtimeMovieRefResponse } from './admin-showtime.response';
 import { OpeningWindowResponse } from './opening-window.response';
 import { ShowtimeConflictResponse } from './showtime-conflict.response';
 import { SuggestedStartResponse } from './suggested-start.response';
@@ -85,8 +85,8 @@ export class ShowtimeCheckResponse {
   @ApiProperty({ type: () => ShowtimeMovieRefResponse, description: 'The movie.' })
   movie!: ShowtimeMovieRefResponse;
 
-  @ApiProperty({ type: () => ShowtimeHallRefResponse, description: 'The hall.' })
-  hall!: ShowtimeHallRefResponse;
+  @ApiProperty({ type: () => AdminShowtimeHallResponse, description: 'The hall, with its format.' })
+  hall!: AdminShowtimeHallResponse;
 
   @ApiProperty({ type: 'integer', example: 1, description: "The hall's theater." })
   theaterId!: number;
