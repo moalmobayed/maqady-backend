@@ -28,6 +28,7 @@ const ROUTES = [
   ['POST', '/admin/bookings/{ref}/counter-payments', 'Admin: box office', '201', true],
   ['GET', '/admin/bookings/{ref}/ticket.pdf', 'Admin: box office', '200', false],
   ['POST', '/admin/scans', 'Admin: scans', '200', false],
+  ['GET', '/admin/scans/today', 'Admin: scans', '200', false],
 ] as const;
 
 /** U13's routes and schemas as the box office screens read them from the generated contract. */
@@ -54,7 +55,7 @@ describe('Box office and scanning in the OpenAPI document and the router', () =>
     await testApp.close();
   });
 
-  it('serves the 5 routes to both staff roles', () => {
+  it('serves the 7 routes to both staff roles', () => {
     const routes = listHttpRoutes(testApp).filter((route) =>
       /^\/api\/v1\/admin\/(counter-holds|scans|bookings\/:ref\/(counter-payments|ticket\.pdf))/.test(
         route.path,
@@ -67,6 +68,8 @@ describe('Box office and scanning in the OpenAPI document and the router', () =>
         ['POST', '/api/v1/admin/bookings/:ref/counter-payments', 'staff'],
         ['POST', '/api/v1/admin/counter-holds', 'staff'],
         ['POST', '/api/v1/admin/scans', 'staff'],
+        ['GET', '/api/v1/admin/scans/theaters', 'staff'],
+        ['GET', '/api/v1/admin/scans/today', 'staff'],
       ].sort(),
     );
   });
@@ -122,6 +125,7 @@ describe('Box office and scanning in the OpenAPI document and the router', () =>
     expect(schema('Scan').required).toEqual(['theaterId']);
     expect(Object.keys(schema('Scan').properties!)).toEqual([
       'theaterId',
+      'showtimeId',
       'code',
       'reference',
       'confirm',
@@ -144,6 +148,7 @@ describe('Box office and scanning in the OpenAPI document and the router', () =>
     ]);
     expect(enumOf('ScanReason')).toEqual([
       'other_theater',
+      'other_showtime',
       'cancelled',
       'not_open_yet',
       'ended',
@@ -154,6 +159,7 @@ describe('Box office and scanning in the OpenAPI document and the router', () =>
     expect(schema('ScannedBooking').required).toEqual([
       'reference',
       'status',
+      'channel',
       'seats',
       'seatCount',
       'contactName',

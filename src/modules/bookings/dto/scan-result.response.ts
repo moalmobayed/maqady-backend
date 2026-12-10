@@ -1,6 +1,6 @@
 import { ApiProperty, ApiSchema } from '@nestjs/swagger';
-import { BOOKING_DISPLAY_STATUSES, SCAN_REASONS, SCAN_RESULTS } from '../enums';
-import type { BookingDisplayStatus, ScanReason, ScanResult } from '../types';
+import { BOOKING_CHANNELS, BOOKING_DISPLAY_STATUSES, SCAN_REASONS, SCAN_RESULTS } from '../enums';
+import type { BookingChannel, BookingDisplayStatus, ScanReason, ScanResult } from '../types';
 import { BookingShowtimeResponse } from './booking-showtime.response';
 
 /** The booking a scan found, as the scanner screen shows it (design §7.9). */
@@ -23,6 +23,15 @@ export class ScannedBookingResponse {
     description: 'The booking status now (see `Booking.status`).',
   })
   status!: BookingDisplayStatus;
+
+  @ApiProperty({
+    enum: BOOKING_CHANNELS,
+    enumName: 'BookingChannel',
+    nullable: false,
+    example: 'online',
+    description: '`online`: bought on the site. `counter`: sold at the box office.',
+  })
+  channel!: BookingChannel;
 
   @ApiProperty({
     type: String,
@@ -82,7 +91,7 @@ export class ScanResultResponse {
     nullable: true,
     example: null,
     description:
-      'Set for `WRONG_SHOWTIME` (`other_theater`, `cancelled`, `not_open_yet`, `ended`) and `NOT_VALID` (`not_paid`, `refunded`, `replaced`); null otherwise.',
+      'Set for `WRONG_SHOWTIME` (`other_theater`, `other_showtime`, `cancelled`, `not_open_yet`, `ended`) and `NOT_VALID` (`not_paid`, `refunded`, `replaced`); null otherwise.',
   })
   reason!: ScanReason | null;
 

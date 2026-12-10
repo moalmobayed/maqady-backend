@@ -105,9 +105,10 @@ export const SCAN_RESULTS = [
   'CONFIRM_REQUIRED',
 ] as const;
 
-/** Why a scan is `WRONG_SHOWTIME` (the first four) or `NOT_VALID` (the last three). */
+/** Why a scan is `WRONG_SHOWTIME` (the first five) or `NOT_VALID` (the last three). */
 export const SCAN_REASONS = [
   'other_theater',
+  'other_showtime',
   'cancelled',
   'not_open_yet',
   'ended',

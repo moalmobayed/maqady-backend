@@ -36,6 +36,7 @@ describe('Ticket scanning (integration)', () => {
   let showtime: BookableShowtimeFixture;
   let elsewhere: BookableShowtimeFixture;
   let late: BookableShowtimeFixture;
+  let early: BookableShowtimeFixture;
   let endsAt: Date;
   const clock = new TestClock(SALE_TIME);
 
@@ -73,6 +74,7 @@ describe('Ticket scanning (integration)', () => {
     showtime = await bookableShowtime(testApp, admin);
     elsewhere = await bookableShowtime(testApp, admin);
     late = await bookableShowtime(testApp, admin, { fixture: showtime, startTime: '22:00' });
+    early = await bookableShowtime(testApp, admin, { fixture: showtime, startTime: '13:00' });
     const row = (await testApp
       .knex('showtimes')
       .select('ends_at')
@@ -400,6 +402,173 @@ describe('Ticket scanning (integration)', () => {
       });
       expect(other.body).toMatchObject({ result: 'WRONG_SHOWTIME', reason: 'other_theater' });
       expect((await checkIn(there.reference)).checked_in_at).toBeNull();
+    });
+  });
+
+  describe("the gate's showtime (showtimeId)", () => {
+    it('refuses a ticket for another showtime of the same theater, admitting nobody', async () => {
+      const { reference, code } = await sold(['C2'], early);
+      await at(AT_DOOR);
+
+      const other = await scan({
+        theaterId: showtime.theaterId,
+        showtimeId: showtime.showtimeId,
+        code,
+      });
+      expect(other.status).toBe(200);
+      expect(other.body).toMatchObject({
+        result: 'WRONG_SHOWTIME',
+        reason: 'other_showtime',
+        admits: null,
+        checkedInAt: null,
+        booking: { reference, channel: 'counter', showtime: { id: early.showtimeId } },
+      });
+      expect((await checkIn(reference)).checked_in_at).toBeNull();
+    });
+
+    it("admits a ticket for the gate's showtime, and says the channel", async () => {
+      const { reference, code } = await sold(['C3']);
+      await at(AT_DOOR);
+
+      const valid = await scan({
+        theaterId: showtime.theaterId,
+        showtimeId: showtime.showtimeId,
+        code,
+      });
+      expect(valid.body).toMatchObject({
+        result: 'VALID',
+        admits: 1,
+        booking: { reference, channel: 'counter' },
+      });
+    });
+
+    it('still says refunded before the showtime mismatch', async () => {
+      const { reference, code } = await sold(['C4'], early);
+      await testApp
+        .knex('bookings')
+        .where({ reference })
+        .update({ status: 'refunded', refunded_at: SALE_TIME });
+      await at(AT_DOOR);
+
+      const refunded = await scan({
+        theaterId: showtime.theaterId,
+        showtimeId: showtime.showtimeId,
+        code,
+      });
+      expect(refunded.body).toMatchObject({ result: 'NOT_VALID', reason: 'refunded' });
+    });
+
+    it('rejects a malformed showtimeId', async () => {
+      const { code } = await sold(['C5']);
+      await at(AT_DOOR);
+      for (const showtimeId of [0, -1, 'x', 1.5]) {
+        expectError(
+          await scan({ theaterId: showtime.theaterId, showtimeId, code }),
+          400,
+          'VALIDATION_FAILED',
+        );
+      }
+    });
+  });
+
+  describe('GET /admin/scans/theaters', () => {
+    it('lists the published theaters by name for the box office, never a draft', async () => {
+      const draft = await testApp
+        .knex('theaters')
+        .insert({
+          ...(await testApp.knex('theaters').select('*').where({ id: showtime.theaterId }).first()),
+          id: undefined,
+          name: 'Zz Draft Scan Cinema',
+          slug: `zz-draft-scan-${randomUUID().slice(0, 8)}`,
+          status: 'draft',
+        })
+        .returning('id');
+      await at(AT_DOOR);
+      const response = await testApp
+        .http()
+        .get('/api/v1/admin/scans/theaters')
+        .set('Authorization', scanner.authorization);
+      expect(response.status).toBe(200);
+      const items = response.body.items as { id: number; name: string; status: string }[];
+      const ids = items.map((item) => item.id);
+      expect(ids).toEqual(expect.arrayContaining([showtime.theaterId, elsewhere.theaterId]));
+      expect(ids).not.toContain((draft[0] as { id: number }).id);
+      expect(items.find((item) => item.id === showtime.theaterId)).toEqual({
+        id: showtime.theaterId,
+        name: expect.any(String),
+        status: expect.stringMatching(/^(active|sales_paused)$/),
+      });
+      const names = items.map((item) => item.name);
+      expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+    });
+  });
+
+  describe('GET /admin/scans/today', () => {
+    const today = (theaterId: number | string, authorization = scanner.authorization) =>
+      testApp
+        .http()
+        .get(`/api/v1/admin/scans/today?theaterId=${theaterId}`)
+        .set('Authorization', authorization);
+
+    it("lists the theater's showtimes today with seats sold and admitted, and the latest check-ins", async () => {
+      const admitted = await sold(['D3', 'D4']);
+      await sold(['D5']);
+      await sold(['D6'], elsewhere);
+      await at(AT_DOOR);
+      expect((await scan({ theaterId: showtime.theaterId, code: admitted.code })).body.result).toBe(
+        'VALID',
+      );
+
+      const response = await today(showtime.theaterId);
+      expect(response.status).toBe(200);
+      expect(response.headers['cache-control']).toBe('private, no-store');
+      expect(response.body.cinemaDate).toBe('2026-10-11');
+      expect(response.body.theater).toEqual({ id: showtime.theaterId, name: expect.any(String) });
+      expect(response.body.showtimes).toEqual([
+        expect.objectContaining({
+          id: early.showtimeId,
+          startTime: '13:00',
+          seatsSold: 0,
+          seatsAdmitted: 0,
+        }),
+        expect.objectContaining({
+          id: showtime.showtimeId,
+          startTime: '19:30',
+          startsAt: '2026-10-11T19:30:00+03:00',
+          scanOpensAt: '2026-10-11T18:30:00+03:00',
+          hall: expect.objectContaining({ id: expect.any(Number), name: expect.any(String) }),
+          movie: expect.objectContaining({ id: expect.any(Number), title: expect.any(String) }),
+          seatsSold: 3,
+          seatsAdmitted: 2,
+        }),
+      ]);
+      expect(response.body.recent).toEqual([
+        {
+          reference: admitted.reference,
+          checkedInAt: '2026-10-11T19:12:40+03:00',
+          seats: ['D3', 'D4'],
+          seatCount: 2,
+          contactName: 'Karim Mostafa',
+          showtimeId: showtime.showtimeId,
+          scannedBy: { id: scanner.staffUserId, fullName: expect.any(String) },
+        },
+      ]);
+    });
+
+    it('is empty on a day with no showtimes, and answers NOT_FOUND for an unknown theater', async () => {
+      await at(new Date('2026-10-13T12:00:00+03:00'));
+      const empty = await today(showtime.theaterId);
+      expect(empty.status).toBe(200);
+      expect(empty.body).toMatchObject({ cinemaDate: '2026-10-13', showtimes: [], recent: [] });
+      expectError(await today(999_999), 404, 'NOT_FOUND');
+      expectError(await today('x'), 400, 'VALIDATION_FAILED');
+    });
+
+    it('is staff only', async () => {
+      const anonymous = await testApp
+        .http()
+        .get(`/api/v1/admin/scans/today?theaterId=${showtime.theaterId}`);
+      expect(anonymous.status).toBe(401);
     });
   });
 

@@ -36,6 +36,7 @@ import { CheckoutService } from './checkout.service';
 import { CounterSalesService } from './counter-sales.service';
 import { CustomerBookingsRepository } from './customer-bookings.repository';
 import { CustomerBookingsService } from './customer-bookings.service';
+import { GateDayService } from './gate-day.service';
 import { HoldsController } from './holds.controller';
 import { HoldsService } from './holds.service';
 import { MyBookingsController } from './my-bookings.controller';
@@ -131,6 +132,7 @@ import { TicketsService } from './tickets.service';
     BookingNotesRepository,
     BookingNotesService,
     StaffRefsService,
+    GateDayService,
     AdminBookingsService,
     AdminBookingResponseMapper,
     StaffTicketDeliveryService,

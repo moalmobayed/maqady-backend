@@ -12,6 +12,8 @@ import type { ScanReason, ScanResult, ScanVerdict, ScanVerdictInput } from './ty
  * 4. it was refunded → `NOT_VALID refunded`, even outside the window, so nobody is told to come
  *    back later with a refunded ticket;
  * 5. the QR code is of an older (or other) version than the booking's → `NOT_VALID replaced`;
+ * 5a. the gate checks one showtime and the booking is for another → `WRONG_SHOWTIME
+ *    other_showtime`;
  * 6. before the window opens, 60 minutes before the start → `WRONG_SHOWTIME not_open_yet`;
  * 7. from the showtime's end → `WRONG_SHOWTIME ended`;
  * 8. admitted before → `ALREADY_USED`;
@@ -28,6 +30,9 @@ export function scanVerdict(input: ScanVerdictInput, now: Date): ScanVerdict {
   if (booking.status === 'refunded') return refuse('NOT_VALID', 'refunded');
   if (input.presentedVersion !== null && input.presentedVersion !== booking.qrVersion) {
     return refuse('NOT_VALID', 'replaced');
+  }
+  if (input.gateShowtimeId !== null && input.gateShowtimeId !== showtime.id) {
+    return refuse('WRONG_SHOWTIME', 'other_showtime');
   }
   const opensAt = subtractFromInstant(showtime.startsAt, {
     minutes: SCAN_OPENS_MINUTES_BEFORE_START,

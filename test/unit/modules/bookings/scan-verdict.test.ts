@@ -9,7 +9,8 @@ const AT_DOOR = new Date('2026-10-16T19:10:00+03:00');
 function input(overrides: Partial<ScanVerdictInput> = {}): ScanVerdictInput {
   return {
     theaterId: 3,
-    showtime: { theaterId: 3, status: 'scheduled', startsAt: STARTS_AT, endsAt: ENDS_AT },
+    gateShowtimeId: null,
+    showtime: { id: 9, theaterId: 3, status: 'scheduled', startsAt: STARTS_AT, endsAt: ENDS_AT },
     booking: { status: 'confirmed', qrVersion: 1, checkedInAt: null },
     presentedVersion: 1,
     via: 'qr',
@@ -43,7 +44,13 @@ describe('scanVerdict', () => {
       [
         {
           theaterId: 4,
-          showtime: { theaterId: 3, status: 'cancelled', startsAt: STARTS_AT, endsAt: ENDS_AT },
+          showtime: {
+            id: 9,
+            theaterId: 3,
+            status: 'cancelled',
+            startsAt: STARTS_AT,
+            endsAt: ENDS_AT,
+          },
           booking: { status: 'refunded', qrVersion: 1, checkedInAt: AT_DOOR },
         },
         'WRONG_SHOWTIME',
@@ -51,7 +58,13 @@ describe('scanVerdict', () => {
       ],
       [
         {
-          showtime: { theaterId: 3, status: 'cancelled', startsAt: STARTS_AT, endsAt: ENDS_AT },
+          showtime: {
+            id: 9,
+            theaterId: 3,
+            status: 'cancelled',
+            startsAt: STARTS_AT,
+            endsAt: ENDS_AT,
+          },
           booking: { status: 'refunded', qrVersion: 1, checkedInAt: null },
         },
         'WRONG_SHOWTIME',
@@ -116,5 +129,23 @@ describe('scanVerdict', () => {
     expect(scanVerdict({ ...input(), confirm: true, presentedVersion: 1 }, AT_DOOR)).toEqual({
       admit: true,
     });
+  });
+
+  it('refuses a ticket for another showtime when the gate checks one, after the refund check', () => {
+    expect(scanVerdict(input({ gateShowtimeId: 10 }), AT_DOOR)).toEqual({
+      admit: false,
+      result: 'WRONG_SHOWTIME',
+      reason: 'other_showtime',
+    });
+    expect(scanVerdict(input({ gateShowtimeId: 9 }), AT_DOOR)).toEqual({ admit: true });
+    expect(
+      scanVerdict(
+        input({
+          gateShowtimeId: 10,
+          booking: { status: 'refunded', qrVersion: 1, checkedInAt: null },
+        }),
+        AT_DOOR,
+      ),
+    ).toEqual({ admit: false, result: 'NOT_VALID', reason: 'refunded' });
   });
 });

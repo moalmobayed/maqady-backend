@@ -130,3 +130,6 @@ export const BOOKING_REFUNDED_ACTION = 'booking.refunded';
 export const BOOKING_EDITED_ACTION = 'booking.edited';
 export const NOTE_ADDED_ACTION = 'booking.note_added';
 export const PAYOUT_ACTION = 'payment.paid_out';
+
+/** How many of the latest check-ins the Scan tickets screen's Recent scans shows. */
+export const GATE_RECENT_CHECK_INS = 20;

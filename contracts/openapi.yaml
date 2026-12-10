@@ -23277,6 +23277,331 @@ paths:
         - 'Admin: box office'
       security:
         - staff: []
+  /admin/scans/theaters:
+    get:
+      description: 'Staff (box office or admin): the Scan tickets screen''s "Cinema" picker. Every published theater, `active` or `sales_paused` (a paused theater''s sold tickets are still scanned), by name; never a draft. Not paged: a short, bounded list. Never cached (`Cache-Control: private, no-store`).'
+      operationId: theaters
+      parameters: []
+      responses:
+        '200':
+          description: The theaters
+          headers:
+            X-Request-Id:
+              description: Correlation id for this request. Quote it when reporting a problem.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GateTheaterList'
+        '401':
+          description: |-
+            `UNAUTHENTICATED`: No valid access token was sent: none, malformed, expired, or for the other site (a customer token on an admin route, or the reverse). Refresh the tokens, or sign in, and retry.
+
+            `SESSION_EXPIRED`: The refresh token is past its lifetime. Sign in again.
+
+            `SESSION_REVOKED`: The session was ended: signed out, the account was blocked or deactivated, or an old refresh token was reused. Sign in again.
+          headers:
+            X-Request-Id:
+              description: Correlation id for this request. Quote it when reporting a problem.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                UNAUTHENTICATED:
+                  summary: UNAUTHENTICATED
+                  value:
+                    error:
+                      code: UNAUTHENTICATED
+                      message: Sign in to continue.
+                      details: null
+                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
+                SESSION_EXPIRED:
+                  summary: SESSION_EXPIRED
+                  value:
+                    error:
+                      code: SESSION_EXPIRED
+                      message: Your session has expired. Sign in again.
+                      details: null
+                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
+                SESSION_REVOKED:
+                  summary: SESSION_REVOKED
+                  value:
+                    error:
+                      code: SESSION_REVOKED
+                      message: You were signed out. Sign in again.
+                      details: null
+                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
+        '403':
+          description: '`ACCOUNT_DEACTIVATED`: The staff account was deactivated by an admin.'
+          headers:
+            X-Request-Id:
+              description: Correlation id for this request. Quote it when reporting a problem.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                ACCOUNT_DEACTIVATED:
+                  summary: ACCOUNT_DEACTIVATED
+                  value:
+                    error:
+                      code: ACCOUNT_DEACTIVATED
+                      message: This staff account is deactivated.
+                      details: null
+                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
+        '429':
+          description: '`RATE_LIMITED`: A rate limit was reached. Wait for the number of seconds in the `Retry-After` header, then retry.'
+          headers:
+            X-Request-Id:
+              description: Correlation id for this request. Quote it when reporting a problem.
+              schema:
+                type: string
+                format: uuid
+            Retry-After:
+              description: Seconds to wait before retrying
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                RATE_LIMITED:
+                  summary: RATE_LIMITED
+                  value:
+                    error:
+                      code: RATE_LIMITED
+                      message: Too many requests. Try again shortly.
+                      details: null
+                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
+        '500':
+          description: '`INTERNAL`: An unexpected error. Quote `correlationId` when reporting it.'
+          headers:
+            X-Request-Id:
+              description: Correlation id for this request. Quote it when reporting a problem.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                INTERNAL:
+                  summary: INTERNAL
+                  value:
+                    error:
+                      code: INTERNAL
+                      message: Something went wrong on our side.
+                      details: null
+                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
+      summary: The theaters a scanner can stand in
+      tags:
+        - 'Admin: scans'
+      security:
+        - staff: []
+  /admin/scans/today:
+    get:
+      description: |-
+        Staff (box office or admin): what the Scan tickets screen shows around the scanner, for the theater the entrance belongs to, on the cinema date now (06:00 to 06:00 Cairo time).
+
+        - `showtimes`: the theater's scheduled showtimes that date, by start (cancelled ones left out), each with `seatsSold` and `seatsAdmitted` (the Admitted and Still to arrive figures) and `scanOpensAt` (60 minutes before the start). Send one of their ids as `showtimeId` to `POST /admin/scans` to check one showtime only.
+        - `recent`: the latest 20 bookings admitted for those showtimes, newest first, with who scanned them. Refused scans are not stored.
+
+        An unknown `theaterId`: `NOT_FOUND`. Never cached (`Cache-Control: private, no-store`).
+      operationId: today
+      parameters:
+        - name: theaterId
+          required: true
+          in: query
+          description: The theater the entrance belongs to. An unknown theater is `NOT_FOUND`.
+          schema:
+            minimum: 1
+            nullable: false
+            example: 3
+            type: integer
+      responses:
+        '200':
+          description: The scanner's day
+          headers:
+            X-Request-Id:
+              description: Correlation id for this request. Quote it when reporting a problem.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GateDay'
+        '400':
+          description: '`VALIDATION_FAILED`: The body, query, path or a header failed validation. When the request could be parsed, `details.fields` lists each problem as `{ field, messages }`, with dotted paths such as `seats.0.label` (a header appears under its name, for example `Idempotency-Key`). `details` is null when the body could not be read, for example malformed JSON.'
+          headers:
+            X-Request-Id:
+              description: Correlation id for this request. Quote it when reporting a problem.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                VALIDATION_FAILED:
+                  summary: VALIDATION_FAILED
+                  value:
+                    error:
+                      code: VALIDATION_FAILED
+                      message: The request is not valid.
+                      details:
+                        fields:
+                          - field: seats.0.label
+                            messages:
+                              - label must be a string
+                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
+        '401':
+          description: |-
+            `UNAUTHENTICATED`: No valid access token was sent: none, malformed, expired, or for the other site (a customer token on an admin route, or the reverse). Refresh the tokens, or sign in, and retry.
+
+            `SESSION_EXPIRED`: The refresh token is past its lifetime. Sign in again.
+
+            `SESSION_REVOKED`: The session was ended: signed out, the account was blocked or deactivated, or an old refresh token was reused. Sign in again.
+          headers:
+            X-Request-Id:
+              description: Correlation id for this request. Quote it when reporting a problem.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                UNAUTHENTICATED:
+                  summary: UNAUTHENTICATED
+                  value:
+                    error:
+                      code: UNAUTHENTICATED
+                      message: Sign in to continue.
+                      details: null
+                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
+                SESSION_EXPIRED:
+                  summary: SESSION_EXPIRED
+                  value:
+                    error:
+                      code: SESSION_EXPIRED
+                      message: Your session has expired. Sign in again.
+                      details: null
+                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
+                SESSION_REVOKED:
+                  summary: SESSION_REVOKED
+                  value:
+                    error:
+                      code: SESSION_REVOKED
+                      message: You were signed out. Sign in again.
+                      details: null
+                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
+        '403':
+          description: '`ACCOUNT_DEACTIVATED`: The staff account was deactivated by an admin.'
+          headers:
+            X-Request-Id:
+              description: Correlation id for this request. Quote it when reporting a problem.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                ACCOUNT_DEACTIVATED:
+                  summary: ACCOUNT_DEACTIVATED
+                  value:
+                    error:
+                      code: ACCOUNT_DEACTIVATED
+                      message: This staff account is deactivated.
+                      details: null
+                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
+        '404':
+          description: '`NOT_FOUND`: The route or the resource doesn''t exist. Another customer''s resource also answers NOT_FOUND.'
+          headers:
+            X-Request-Id:
+              description: Correlation id for this request. Quote it when reporting a problem.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                NOT_FOUND:
+                  summary: NOT_FOUND
+                  value:
+                    error:
+                      code: NOT_FOUND
+                      message: The requested resource was not found.
+                      details: null
+                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
+        '429':
+          description: '`RATE_LIMITED`: A rate limit was reached. Wait for the number of seconds in the `Retry-After` header, then retry.'
+          headers:
+            X-Request-Id:
+              description: Correlation id for this request. Quote it when reporting a problem.
+              schema:
+                type: string
+                format: uuid
+            Retry-After:
+              description: Seconds to wait before retrying
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                RATE_LIMITED:
+                  summary: RATE_LIMITED
+                  value:
+                    error:
+                      code: RATE_LIMITED
+                      message: Too many requests. Try again shortly.
+                      details: null
+                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
+        '500':
+          description: '`INTERNAL`: An unexpected error. Quote `correlationId` when reporting it.'
+          headers:
+            X-Request-Id:
+              description: Correlation id for this request. Quote it when reporting a problem.
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                INTERNAL:
+                  summary: INTERNAL
+                  value:
+                    error:
+                      code: INTERNAL
+                      message: Something went wrong on our side.
+                      details: null
+                      correlationId: 0b6f2c5e-7d41-4a8e-9a0a-2c1f6e9d3b11
+      summary: 'The scanner''s day: today''s showtimes and the latest check-ins'
+      tags:
+        - 'Admin: scans'
+      security:
+        - staff: []
   /admin/scans:
     post:
       description: |-
@@ -23286,12 +23611,12 @@ paths:
 
         - `VALID` ("Valid · Admits n"): the booking is checked in now, once for all its seats (one QR code admits the whole booking).
         - `ALREADY_USED` ("Already used at 19:12"): checked in before, at `checkedInAt`.
-        - `WRONG_SHOWTIME` with `reason`: `other_theater`, `cancelled`, `not_open_yet` (scanning opens 60 minutes before the start) or `ended` (it closes when the showtime ends).
+        - `WRONG_SHOWTIME` with `reason`: `other_theater`, `other_showtime` (the gate checks one `showtimeId` and the ticket is for another), `cancelled`, `not_open_yet` (scanning opens 60 minutes before the start) or `ended` (it closes when the showtime ends).
         - `NOT_VALID` with `reason`: `refunded`, `not_paid` (a hold), or `replaced` (an older QR code, voided by an edit).
         - `NOT_FOUND`: not a Maqady ticket (another QR code, a tampered or forged one: the signature is verified) or no such reference.
         - `CONFIRM_REQUIRED`: a typed reference. The booking is shown (showtime, seats, contact name) but nobody is admitted: compare it with the customer, then send the same reference with `confirm: true` to check it in. The reference alone admits nobody. A typed reference's due online payment is settled first, so a booking paid with a slow method reads as paid.
 
-        The checks run in that order: theater, cancellation, payment, QR version, window, then the earlier scan. Two scans of one ticket at once admit it exactly once. A check-in is recorded in the activity log with the member who scanned it. An unknown `theaterId`: `NOT_FOUND` (an error).
+        The checks run in that order: theater, cancellation, payment, QR version, the gate's showtime, window, then the earlier scan. Two scans of one ticket at once admit it exactly once. A check-in is recorded in the activity log with the member who scanned it. An unknown `theaterId`: `NOT_FOUND` (an error).
       operationId: scan
       parameters:
         - name: Idempotency-Key
@@ -38027,6 +38352,219 @@ components:
       required:
         - method
         - customer
+    GateTheater:
+      type: object
+      properties:
+        id:
+          type: integer
+          nullable: false
+          example: 3
+          description: Theater id.
+        name:
+          type: string
+          nullable: false
+          example: Maqady Zamalek
+          description: Theater name.
+        status:
+          nullable: false
+          example: active
+          description: '`active` or `sales_paused`: a paused theater sells nothing new, but its sold tickets are still scanned.'
+          allOf:
+            - $ref: '#/components/schemas/TheaterStatus'
+      required:
+        - id
+        - name
+        - status
+    GateTheaterList:
+      type: object
+      properties:
+        items:
+          nullable: false
+          description: 'Every published theater (never a draft), by name. Not paged: a short, bounded list.'
+          type: array
+          items:
+            $ref: '#/components/schemas/GateTheater'
+      required:
+        - items
+    GateShowtime:
+      type: object
+      properties:
+        id:
+          type: integer
+          nullable: false
+          example: 81
+          description: Showtime id.
+        startsAt:
+          type: string
+          format: date-time
+          nullable: false
+          example: '2026-10-16T19:30:00+03:00'
+          description: Start, Cairo time with its offset.
+        endsAt:
+          type: string
+          format: date-time
+          nullable: false
+          example: '2026-10-16T21:38:00+03:00'
+          description: End (start plus the movie's runtime), Cairo time with its offset.
+        cinemaDate:
+          type: string
+          format: date
+          nullable: false
+          example: '2026-10-16'
+          description: The cinema day it belongs to (06:00 to 06:00 Cairo time).
+        movie:
+          nullable: false
+          description: The movie.
+          allOf:
+            - $ref: '#/components/schemas/BookingMovie'
+        theater:
+          nullable: false
+          description: The theater, with its address and coordinates.
+          allOf:
+            - $ref: '#/components/schemas/BookingTheater'
+        hall:
+          nullable: false
+          description: The hall.
+          allOf:
+            - $ref: '#/components/schemas/NamedRef'
+        startTime:
+          type: string
+          nullable: false
+          pattern: ^\d{2}:\d{2}$
+          example: '19:30'
+          description: The start as a Cairo wall-clock time, `HH:mm`.
+        scanOpensAt:
+          type: string
+          format: date-time
+          nullable: false
+          example: '2026-10-16T18:30:00+03:00'
+          description: 'When scanning opens for it (Cairo time): 60 minutes before the start.'
+        seatsSold:
+          type: integer
+          nullable: false
+          minimum: 0
+          example: 141
+          description: Seats of its Confirmed and Completed bookings ("of 141 tickets sold").
+        seatsAdmitted:
+          type: integer
+          nullable: false
+          minimum: 0
+          example: 52
+          description: Seats of those bookings already checked in at the entrance ("Admitted"). One scan admits every seat of a booking.
+      required:
+        - id
+        - startsAt
+        - endsAt
+        - cinemaDate
+        - movie
+        - theater
+        - hall
+        - startTime
+        - scanOpensAt
+        - seatsSold
+        - seatsAdmitted
+    StaffRef:
+      type: object
+      properties:
+        id:
+          type: integer
+          nullable: false
+          example: 7
+          description: Staff member id.
+        fullName:
+          type: string
+          nullable: false
+          example: Mona Saeed
+          description: Their full name.
+      required:
+        - id
+        - fullName
+    GateCheckIn:
+      type: object
+      properties:
+        reference:
+          type: string
+          nullable: false
+          pattern: ^MQ-[2-9A-HJKMNP-Z]{6}$
+          example: MQ-7K3P9Q
+          description: Booking reference.
+        checkedInAt:
+          type: string
+          format: date-time
+          nullable: false
+          example: '2026-10-16T19:12:40+03:00'
+          description: When it was admitted (Cairo time).
+        seats:
+          nullable: false
+          example:
+            - F7
+            - F8
+          description: The seat labels.
+          type: array
+          items:
+            type: string
+        seatCount:
+          type: integer
+          nullable: false
+          minimum: 1
+          maximum: 8
+          example: 2
+          description: How many people it admitted.
+        contactName:
+          type: string
+          nullable: true
+          example: Karim Mostafa
+          description: The name on the booking; null for a walk-in.
+        showtimeId:
+          type: integer
+          nullable: false
+          example: 412
+          description: 'Its showtime: one of `showtimes`.'
+        scannedBy:
+          nullable: true
+          description: Who scanned it; null when that member no longer exists.
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/StaffRef'
+      required:
+        - reference
+        - checkedInAt
+        - seats
+        - seatCount
+        - contactName
+        - showtimeId
+        - scannedBy
+    GateDay:
+      type: object
+      properties:
+        theater:
+          nullable: false
+          description: The theater the entrance belongs to.
+          allOf:
+            - $ref: '#/components/schemas/NamedRef'
+        cinemaDate:
+          type: string
+          format: date
+          nullable: false
+          example: '2026-10-16'
+          description: The cinema date now (a cinema day runs 06:00 to 06:00 Cairo time).
+        showtimes:
+          nullable: false
+          description: The theater's scheduled showtimes that cinema date, by start (cancelled ones are left out), each with seats sold and admitted.
+          type: array
+          items:
+            $ref: '#/components/schemas/GateShowtime'
+        recent:
+          nullable: false
+          description: The latest 20 bookings admitted for those showtimes, newest first. Refused scans are not stored, so they are not here.
+          type: array
+          items:
+            $ref: '#/components/schemas/GateCheckIn'
+      required:
+        - theater
+        - cinemaDate
+        - showtimes
+        - recent
     Scan:
       type: object
       properties:
@@ -38036,6 +38574,12 @@ components:
           minimum: 1
           example: 3
           description: The theater the entrance belongs to, chosen on the scanner screen. An unknown theater is `NOT_FOUND`.
+        showtimeId:
+          type: integer
+          nullable: false
+          minimum: 1
+          example: 412
+          description: 'The one showtime this gate is checking, chosen on the scanner screen ("Checking tickets for"). A ticket for another showtime is `WRONG_SHOWTIME` with `reason: other_showtime` and admits nobody. Absent: any showtime of the theater today.'
         code:
           type: string
           nullable: false
@@ -38070,13 +38614,14 @@ components:
       type: string
       enum:
         - other_theater
+        - other_showtime
         - cancelled
         - not_open_yet
         - ended
         - not_paid
         - refunded
         - replaced
-      description: Set for `WRONG_SHOWTIME` (`other_theater`, `cancelled`, `not_open_yet`, `ended`) and `NOT_VALID` (`not_paid`, `refunded`, `replaced`); null otherwise.
+      description: Set for `WRONG_SHOWTIME` (`other_theater`, `other_showtime`, `cancelled`, `not_open_yet`, `ended`) and `NOT_VALID` (`not_paid`, `refunded`, `replaced`); null otherwise.
     ScannedBooking:
       type: object
       properties:
@@ -38092,6 +38637,12 @@ components:
           description: The booking status now (see `Booking.status`).
           allOf:
             - $ref: '#/components/schemas/BookingStatus'
+        channel:
+          nullable: false
+          example: online
+          description: '`online`: bought on the site. `counter`: sold at the box office.'
+          allOf:
+            - $ref: '#/components/schemas/BookingChannel'
         seats:
           nullable: false
           example:
@@ -38122,6 +38673,7 @@ components:
       required:
         - reference
         - status
+        - channel
         - seats
         - seatCount
         - contactName
@@ -38138,7 +38690,7 @@ components:
         reason:
           nullable: true
           example: null
-          description: Set for `WRONG_SHOWTIME` (`other_theater`, `cancelled`, `not_open_yet`, `ended`) and `NOT_VALID` (`not_paid`, `refunded`, `replaced`); null otherwise.
+          description: Set for `WRONG_SHOWTIME` (`other_theater`, `other_showtime`, `cancelled`, `not_open_yet`, `ended`) and `NOT_VALID` (`not_paid`, `refunded`, `replaced`); null otherwise.
           allOf:
             - $ref: '#/components/schemas/ScanReason'
         admits:
@@ -38430,22 +38982,6 @@ components:
         - phone
         - status
         - anonymised
-    StaffRef:
-      type: object
-      properties:
-        id:
-          type: integer
-          nullable: false
-          example: 7
-          description: Staff member id.
-        fullName:
-          type: string
-          nullable: false
-          example: Mona Saeed
-          description: Their full name.
-      required:
-        - id
-        - fullName
     PaymentKind:
       type: string
       enum:

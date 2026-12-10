@@ -126,7 +126,9 @@ export class ScanService {
     return scanVerdict(
       {
         theaterId: input.theaterId,
+        gateShowtimeId: input.showtimeId,
         showtime: {
+          id: context.view.id,
           theaterId: context.view.theaterId,
           status: context.view.status,
           startsAt: context.view.startsAt,
@@ -173,6 +175,7 @@ export class ScanService {
     const seats = await this.bookings.seatsOf([row.id]);
     return {
       reference: row.reference,
+      channel: row.channel,
       status: bookingStatusOf(
         {
           status: row.status,

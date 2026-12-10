@@ -12,9 +12,11 @@ import type {
   BookingOwnerColumns,
   BookingRow,
   BookingSeatRow,
+  CheckInRow,
   CheckInTarget,
   CounterCustomerColumns,
   EditedBookingColumns,
+  GateCountsRow,
   MyBookingRow,
   MyBookingsTab,
   NewBookingRow,
@@ -288,6 +290,52 @@ export class BookingsRepository {
       .whereIn('showtime_id', [...new Set(showtimeIds)])
       .where({ status: 'confirmed' })
       .groupBy('showtime_id');
+  }
+
+  /**
+   * Seats sold (Confirmed and Completed) and of those, seats checked in, per showtime that has
+   * any (the Scan tickets screen). One query, by `idx_bookings_showtime_id_status`.
+   */
+  async gateCountsOf(showtimeIds: readonly number[]): Promise<GateCountsRow[]> {
+    if (showtimeIds.length === 0) return [];
+    return this.bookings()
+      .select<GateCountsRow[]>('showtime_id')
+      .sum({ seats_sold: 'seat_count' })
+      .select(
+        this.db
+          .executor()
+          .raw(
+            'COALESCE(SUM(seat_count) FILTER (WHERE checked_in_at IS NOT NULL), 0) AS seats_admitted',
+          ),
+      )
+      .whereIn('showtime_id', [...new Set(showtimeIds)])
+      .where({ status: 'confirmed' })
+      .groupBy('showtime_id');
+  }
+
+  /**
+   * The latest `limit` bookings checked in for these showtimes, newest first (the Scan tickets
+   * screen's Recent scans). By `idx_bookings_showtime_id_status`: one day of one theater.
+   */
+  async latestCheckInsOf(showtimeIds: readonly number[], limit: number): Promise<CheckInRow[]> {
+    if (showtimeIds.length === 0) return [];
+    return this.bookings()
+      .select<CheckInRow[]>(
+        'id',
+        'reference',
+        'showtime_id',
+        'seat_count',
+        'contact_name',
+        'checked_in_at',
+        'checked_in_by_staff_id',
+      )
+      .whereIn('showtime_id', [...new Set(showtimeIds)])
+      .whereNotNull('checked_in_at')
+      .orderBy([
+        { column: 'checked_in_at', order: 'desc' },
+        { column: 'id', order: 'desc' },
+      ])
+      .limit(limit);
   }
 
   /** The contacts of a showtime's confirmed bookings, in id order (U7's move notifications). */

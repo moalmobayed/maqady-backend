@@ -676,9 +676,15 @@ export interface CounterCustomerColumns {
 
 /** `POST /admin/scans`, as validated: a QR payload, or a typed reference with its confirmation. */
 export type ScanInput =
-  | { readonly theaterId: number; readonly via: 'qr'; readonly code: string }
   | {
       readonly theaterId: number;
+      readonly showtimeId: number | null;
+      readonly via: 'qr';
+      readonly code: string;
+    }
+  | {
+      readonly theaterId: number;
+      readonly showtimeId: number | null;
       readonly via: 'reference';
       readonly reference: string;
       readonly confirm: boolean;
@@ -696,7 +702,10 @@ export interface CheckInTarget {
 export interface ScanVerdictInput {
   /** The theater the scanner stands in. */
   readonly theaterId: number;
+  /** The one showtime the gate is checking; null for any showtime of the theater. */
+  readonly gateShowtimeId: number | null;
   readonly showtime: {
+    readonly id: number;
     readonly theaterId: number;
     readonly status: ShowtimeStatus;
     readonly startsAt: Date;
@@ -723,6 +732,8 @@ export type ScanVerdict =
 export interface ScannedBooking {
   readonly reference: string;
   readonly status: BookingDisplayStatus;
+  /** Bought online or sold at the box office. */
+  readonly channel: BookingChannel;
   /** In label order. */
   readonly seats: readonly string[];
   readonly seatCount: number;
@@ -741,6 +752,64 @@ export interface ScanOutcome {
   readonly scannedAt: Date;
   /** Null for `NOT_FOUND`. */
   readonly booking: ScannedBooking | null;
+}
+
+/** A theater the Scan tickets screen can stand in: a published one. */
+export interface GateTheater {
+  readonly id: number;
+  readonly name: string;
+  readonly status: TheaterStatus;
+}
+
+/** Seats sold and admitted of one showtime, as summed by the database. */
+export interface GateCountsRow {
+  readonly showtime_id: number;
+  readonly seats_sold: string | number;
+  readonly seats_admitted: string | number;
+}
+
+/** A checked-in booking, as the scanner's latest check-ins read it. */
+export interface CheckInRow {
+  readonly id: number;
+  readonly reference: string;
+  readonly showtime_id: number;
+  readonly seat_count: number;
+  readonly contact_name: string | null;
+  readonly checked_in_at: Date;
+  readonly checked_in_by_staff_id: number | null;
+}
+
+/** One of the theater's showtimes today, as the Scan tickets screen lists it. */
+export interface GateShowtime {
+  readonly showtime: BookingShowtime;
+  /** Cairo wall clock of the start, `HH:mm`. */
+  readonly startTime: string;
+  /** When scanning opens: an hour before the start. */
+  readonly scanOpensAt: Date;
+  /** Seats of its Confirmed and Completed bookings. */
+  readonly seatsSold: number;
+  /** Seats of those bookings checked in at the entrance. */
+  readonly seatsAdmitted: number;
+}
+
+/** A booking admitted at the entrance, newest first on the Scan tickets screen. */
+export interface GateCheckIn {
+  readonly reference: string;
+  readonly checkedInAt: Date;
+  /** In label order. */
+  readonly seats: readonly string[];
+  readonly seatCount: number;
+  readonly contactName: string | null;
+  readonly showtimeId: number;
+  readonly scannedBy: StaffRef | null;
+}
+
+/** `GET /admin/scans/today`: the theater's cinema date now, its showtimes and latest check-ins. */
+export interface GateDay {
+  readonly theater: NamedRef;
+  readonly cinemaDate: CalendarDate;
+  readonly showtimes: readonly GateShowtime[];
+  readonly recent: readonly GateCheckIn[];
 }
 
 // --- Admin bookings (U14) -------------------------------------------------------------------

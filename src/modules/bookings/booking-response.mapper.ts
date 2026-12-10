@@ -34,11 +34,21 @@ import { HoldResponse } from './dto/hold.response';
 import { PaymentResultResponse } from './dto/payment-result.response';
 import { PaymentCardResponse, PaymentResponse } from './dto/payment.response';
 import { ScannedBookingResponse, ScanResultResponse } from './dto/scan-result.response';
+import { StaffRefResponse } from './dto/admin-payment.response';
+import {
+  GateCheckInResponse,
+  GateDayResponse,
+  GateShowtimeResponse,
+  GateTheaterListResponse,
+  GateTheaterResponse,
+} from './dto/gate-day.response';
 import { TicketResponse } from './dto/ticket.response';
 import { PublicShowtimeResponse } from './dto/public-showtime.response';
 import { SeatSnapshotResponse, TakenSeatResponse } from './dto/seat-snapshot.response';
 import { inSeatOrder } from './seat-lines';
 import type {
+  GateDay,
+  GateTheater,
   Booking,
   BookingHistoryEvent,
   BookingRefund,
@@ -98,6 +108,56 @@ export class BookingResponseMapper {
       ...snapshotFields(availability.snapshot),
       availableCount: availability.availableCount,
       soldOut: availability.soldOut,
+    });
+  }
+
+  /** `GET /admin/scans/theaters`: the scanner's theater picker. */
+  gateTheaters(theaters: readonly GateTheater[]): GateTheaterListResponse {
+    return Object.assign(new GateTheaterListResponse(), {
+      items: theaters.map((theater) =>
+        Object.assign(new GateTheaterResponse(), {
+          id: theater.id,
+          name: theater.name,
+          status: theater.status,
+        }),
+      ),
+    });
+  }
+
+  /** `GET /admin/scans/today`: the Scan tickets screen's showtimes and latest check-ins. */
+  gateDay(day: GateDay): GateDayResponse {
+    return Object.assign(new GateDayResponse(), {
+      theater: Object.assign(new NamedRefResponse(), {
+        id: day.theater.id,
+        name: day.theater.name,
+      }),
+      cinemaDate: day.cinemaDate,
+      showtimes: day.showtimes.map((entry) =>
+        Object.assign(new GateShowtimeResponse(), {
+          ...this.showtimeFields(entry.showtime),
+          startTime: entry.startTime,
+          scanOpensAt: formatCairoIso(entry.scanOpensAt),
+          seatsSold: entry.seatsSold,
+          seatsAdmitted: entry.seatsAdmitted,
+        }),
+      ),
+      recent: day.recent.map((entry) =>
+        Object.assign(new GateCheckInResponse(), {
+          reference: entry.reference,
+          checkedInAt: formatCairoIso(entry.checkedInAt),
+          seats: [...entry.seats],
+          seatCount: entry.seatCount,
+          contactName: entry.contactName,
+          showtimeId: entry.showtimeId,
+          scannedBy:
+            entry.scannedBy === null
+              ? null
+              : Object.assign(new StaffRefResponse(), {
+                  id: entry.scannedBy.id,
+                  fullName: entry.scannedBy.fullName,
+                }),
+        }),
+      ),
     });
   }
 
@@ -173,6 +233,7 @@ export class BookingResponseMapper {
           : Object.assign(new ScannedBookingResponse(), {
               reference: booking.reference,
               status: booking.status,
+              channel: booking.channel,
               seats: [...booking.seats],
               seatCount: booking.seatCount,
               contactName: booking.contactName,

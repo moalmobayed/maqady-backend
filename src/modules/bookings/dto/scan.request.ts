@@ -72,6 +72,20 @@ export class ScanRequest {
   theaterId!: number;
 
   @ApiPropertyOptional({
+    type: 'integer',
+    nullable: false,
+    minimum: 1,
+    example: 412,
+    description:
+      'The one showtime this gate is checking, chosen on the scanner screen ("Checking tickets for"). A ticket for another showtime is `WRONG_SHOWTIME` with `reason: other_showtime` and admits nobody. Absent: any showtime of the theater today.',
+  })
+  @ValidateIf((body: ScanRequest) => body.showtimeId !== undefined)
+  @IsInt({ message: 'showtimeId must be a positive integer' })
+  @Min(1, { message: 'showtimeId must be a positive integer' })
+  @Max(Number.MAX_SAFE_INTEGER, { message: 'showtimeId must be a positive integer' })
+  showtimeId?: number;
+
+  @ApiPropertyOptional({
     type: String,
     nullable: false,
     minLength: 1,

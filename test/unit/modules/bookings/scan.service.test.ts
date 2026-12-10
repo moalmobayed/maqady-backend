@@ -98,7 +98,12 @@ describe('ScanService', () => {
   });
 
   it('admits a genuine QR code once: showtime lock, conditional check-in, audit', async () => {
-    const outcome = await service.scan(STAFF, { theaterId: 3, via: 'qr', code: 'MQ1.x' });
+    const outcome = await service.scan(STAFF, {
+      theaterId: 3,
+      showtimeId: null,
+      via: 'qr',
+      code: 'MQ1.x',
+    });
     expect(calls).toEqual([
       'theater',
       'find booking',
@@ -128,6 +133,7 @@ describe('ScanService', () => {
       scannedAt: NOW,
       booking: {
         reference: 'MQ-7K3P9Q',
+        channel: 'online',
         status: 'confirmed',
         seats: ['F7', 'F8'],
         seatCount: 2,
@@ -139,7 +145,12 @@ describe('ScanService', () => {
 
   it('answers NOT_FOUND without a booking for a code that does not verify, reading nothing', async () => {
     qrCodes.verify.mockReturnValue(null);
-    const outcome = await service.scan(STAFF, { theaterId: 3, via: 'qr', code: 'forged' });
+    const outcome = await service.scan(STAFF, {
+      theaterId: 3,
+      showtimeId: null,
+      via: 'qr',
+      code: 'forged',
+    });
     expect(outcome).toEqual({
       result: 'NOT_FOUND',
       reason: null,
@@ -155,8 +166,8 @@ describe('ScanService', () => {
   it('answers NOT_FOUND for a verified code or typed reference of no booking', async () => {
     bookings.findByReference.mockResolvedValue(undefined);
     for (const input of [
-      { theaterId: 3, via: 'qr', code: 'MQ1.x' },
-      { theaterId: 3, via: 'reference', reference: 'MQ-222222', confirm: true },
+      { theaterId: 3, showtimeId: null, via: 'qr', code: 'MQ1.x' },
+      { theaterId: 3, showtimeId: null, via: 'reference', reference: 'MQ-222222', confirm: true },
     ] as const) {
       expect((await service.scan(STAFF, input)).result).toBe('NOT_FOUND');
     }
@@ -165,17 +176,27 @@ describe('ScanService', () => {
 
   it('fails an unknown theater with NOT_FOUND before reading the ticket', async () => {
     theaters.findById.mockResolvedValue(null);
-    await expect(service.scan(STAFF, { theaterId: 9, via: 'qr', code: 'MQ1.x' })).rejects.toEqual(
-      new AppError('NOT_FOUND'),
-    );
+    await expect(
+      service.scan(STAFF, { theaterId: 9, showtimeId: null, via: 'qr', code: 'MQ1.x' }),
+    ).rejects.toEqual(new AppError('NOT_FOUND'));
     expect(qrCodes.verify).not.toHaveBeenCalled();
   });
 
   it('writes nothing for a refusal, and shows the first check-in time when already used', async () => {
     bookings.findByReference.mockResolvedValue(row({ checked_in_at: EARLIER }));
-    const outcome = await service.scan(STAFF, { theaterId: 3, via: 'qr', code: 'MQ1.x' });
+    const outcome = await service.scan(STAFF, {
+      theaterId: 3,
+      showtimeId: null,
+      via: 'qr',
+      code: 'MQ1.x',
+    });
     expect(outcome).toMatchObject({ result: 'ALREADY_USED', admits: 2, checkedInAt: EARLIER });
-    const wrong = await service.scan(STAFF, { theaterId: 4, via: 'qr', code: 'MQ1.x' });
+    const wrong = await service.scan(STAFF, {
+      theaterId: 4,
+      showtimeId: null,
+      via: 'qr',
+      code: 'MQ1.x',
+    });
     expect(wrong).toMatchObject({
       result: 'WRONG_SHOWTIME',
       reason: 'other_theater',
@@ -189,6 +210,7 @@ describe('ScanService', () => {
   it('shows a typed reference and admits it only with confirm, without a QR version', async () => {
     const shown = await service.scan(STAFF, {
       theaterId: 3,
+      showtimeId: null,
       via: 'reference',
       reference: 'MQ-7K3P9Q',
       confirm: false,
@@ -199,6 +221,7 @@ describe('ScanService', () => {
 
     const admitted = await service.scan(STAFF, {
       theaterId: 3,
+      showtimeId: null,
       via: 'reference',
       reference: 'MQ-7K3P9Q',
       confirm: true,
@@ -219,7 +242,12 @@ describe('ScanService', () => {
     bookings.findByReference
       .mockResolvedValueOnce(row())
       .mockResolvedValueOnce(row({ checked_in_at: EARLIER, checked_in_by_staff_id: 8 }));
-    const outcome = await service.scan(STAFF, { theaterId: 3, via: 'qr', code: 'MQ1.x' });
+    const outcome = await service.scan(STAFF, {
+      theaterId: 3,
+      showtimeId: null,
+      via: 'qr',
+      code: 'MQ1.x',
+    });
     expect(outcome).toMatchObject({ result: 'ALREADY_USED', checkedInAt: EARLIER });
     expect(audit.record).not.toHaveBeenCalled();
   });
@@ -237,6 +265,7 @@ describe('ScanService', () => {
     showtimes.lockedBookingContext.mockResolvedValueOnce(CONTEXT).mockResolvedValueOnce(moved);
     const outcome = await service.scan(STAFF, {
       theaterId: 3,
+      showtimeId: null,
       via: 'reference',
       reference: 'MQ-7K3P9Q',
       confirm: true,
@@ -254,7 +283,7 @@ describe('ScanService', () => {
   it('fails loudly if a refused admission still reads as admissible', async () => {
     bookings.checkIn.mockResolvedValue(undefined);
     await expect(
-      service.scan(STAFF, { theaterId: 3, via: 'qr', code: 'MQ1.x' }),
+      service.scan(STAFF, { theaterId: 3, showtimeId: null, via: 'qr', code: 'MQ1.x' }),
     ).rejects.toMatchObject({ code: 'INTERNAL' });
   });
 });

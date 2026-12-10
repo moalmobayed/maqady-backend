@@ -205,6 +205,8 @@ describe('HoldsService', () => {
       applyEdit: logged('apply edit', undefined),
       replaceSeats: logged('replace seats', undefined),
       salesOfShowtimes: jest.fn(),
+      gateCountsOf: jest.fn(),
+      latestCheckInsOf: jest.fn(),
     };
     showtimes = {
       lockedContext: logged('lock showtime', CONTEXT),
