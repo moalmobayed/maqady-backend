@@ -11,6 +11,7 @@ import { Clock } from '../../common/time/clock';
 import { cinemaDateOf } from '../../common/time/time';
 import { MediaService } from '../media/media.service';
 import { openStateAt, openStateDates, toHoursSpec } from './opening-hours';
+import { TheaterCapacityService } from './theater-capacity.service';
 import { TheaterHoursRepository } from './theater-hours.repository';
 import { TheaterHoursService } from './theater-hours.service';
 import { TheaterLifecycleRegistry } from './theater-lifecycle.registry';
@@ -53,6 +54,7 @@ export class TheatersService {
     private readonly reads: TheaterReadService,
     private readonly hours: TheaterHoursService,
     private readonly lifecycle: TheaterLifecycleRegistry,
+    private readonly capacity: TheaterCapacityService,
     private readonly media: MediaService,
     private readonly transactions: TransactionRepository,
     private readonly audit: AuditService,
@@ -70,6 +72,7 @@ export class TheatersService {
     const phones = await this.theaters.phonesOf(ids);
     const hours = await this.hours.hoursFor(ids, from, to);
     const images = await this.media.findByIds(pageRows.flatMap((row) => row.cover_image_id ?? []));
+    const capacity = await this.capacity.capacityOf(ids);
     const children = new TheaterChildren(phones, [], [], images);
     return toPage(
       rows,
@@ -91,6 +94,8 @@ export class TheatersService {
           mainPhone: details.phones[0] ?? null,
           openState: openStateAt(now, days),
           today: days[0]!,
+          hallCount: capacity.get(row.id)?.hallCount ?? 0,
+          seatCount: capacity.get(row.id)?.seatCount ?? 0,
           updatedAt: row.updated_at,
         };
       },

@@ -139,6 +139,8 @@ export class TheaterResponseMapper {
       mainPhone: entry.mainPhone ? toPhoneResponse(entry.mainPhone) : null,
       openState: toOpenStateResponse(entry.openState),
       today: toTodayHoursResponse(entry.today),
+      hallCount: entry.hallCount,
+      seatCount: entry.seatCount,
       updatedAt: formatCairoIso(entry.updatedAt),
     });
   }

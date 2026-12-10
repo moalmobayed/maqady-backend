@@ -320,6 +320,29 @@ describe('Admin halls (integration)', () => {
     });
   });
 
+  describe('theater list capacity', () => {
+    it('counts the draft and active halls of each theater and their seats, leaving retired halls out', async () => {
+      const zamalek = await createTheater(testApp, admin.authorization, { name: 'Zamalek' });
+      const empty = await createTheater(testApp, admin.authorization, { name: 'Empty' });
+      const small = await createHall(testApp, admin.authorization, zamalek, 'Hall 1');
+      expect((await putLayout(small, SMALL_LAYOUT)).status).toBe(200);
+      await createHall(testApp, admin.authorization, zamalek, 'Hall 2');
+      const retired = await createHall(testApp, admin.authorization, zamalek, 'Hall 3');
+      await setHallStatus(testApp, admin.authorization, retired, 'active');
+      await setHallStatus(testApp, admin.authorization, retired, 'retired');
+
+      const response = await testApp.http().get(THEATERS).set('Authorization', admin.authorization);
+
+      expect(response.status).toBe(200);
+      const items = response.body.items as { id: number; hallCount: number; seatCount: number }[];
+      expect(items.map(({ id, hallCount, seatCount }) => ({ id, hallCount, seatCount }))).toEqual([
+        { id: empty, hallCount: 0, seatCount: 0 },
+        // 4 × 8 less one gap, and the standard 12 × 16.
+        { id: zamalek, hallCount: 2, seatCount: 31 + 192 },
+      ]);
+    });
+  });
+
   describe('format and screen size (#29 P4)', () => {
     const stored = (id: number) =>
       testApp

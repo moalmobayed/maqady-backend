@@ -61,7 +61,7 @@ export class AdminTheatersController {
   @ApiOperation({
     summary: 'List theaters',
     description:
-      "Admin only: the Theaters & halls list. Every theater in any status with its address, cover, main phone, today's hours and whether it is open now, ordered by name, optionally filtered by status. Cursor-paginated: pass `nextCursor` back as `cursor`.",
+      "Admin only: the Theaters & halls list. Every theater in any status with its address, cover, main phone, today's hours, whether it is open now, and its draft and active halls and their seats (`hallCount`, `seatCount`), ordered by name, optionally filtered by status. Cursor-paginated: pass `nextCursor` back as `cursor`.",
   })
   @ApiOkResponse({
     type: TheaterListItemResponsePage,

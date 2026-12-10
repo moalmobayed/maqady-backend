@@ -74,3 +74,6 @@ export const MAX_BLOCKING_SHOWTIMES = 20;
 
 /** The publish requirement this unit registers with `TheaterLifecycleRegistry` (design §9). */
 export const ACTIVE_HALL_REQUIREMENT = 'active_hall';
+
+/** The halls a theater's capacity counts on the admin theater list: every one not retired. */
+export const IN_USE_HALL_STATUSES: readonly HallStatus[] = ['draft', 'active'];

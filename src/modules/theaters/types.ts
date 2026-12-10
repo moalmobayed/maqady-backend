@@ -326,7 +326,17 @@ export interface TheaterListEntry {
   readonly mainPhone: TheaterPhone | null;
   readonly openState: OpenState;
   readonly today: CinemaDateHours;
+  /** Its draft and active halls (0 when none). */
+  readonly hallCount: number;
+  /** The seats of those halls (0 when none). */
+  readonly seatCount: number;
   readonly updatedAt: Date;
+}
+
+/** A theater's draft and active halls and their seats (the admin list's HALLS and SEATS). */
+export interface TheaterCapacity {
+  readonly hallCount: number;
+  readonly seatCount: number;
 }
 
 export interface TheaterListFilter {

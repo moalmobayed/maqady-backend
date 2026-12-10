@@ -635,8 +635,12 @@ describe('Admin theaters (integration)', () => {
           closesNextDay: true,
           specialDateLabel: null,
         },
+        // Its one active hall, the standard 12 × 16.
+        hallCount: 1,
+        seatCount: 192,
         updatedAt: '2026-10-16T12:00:00+03:00',
       });
+      expect(page1.body.items[2]).toEqual(expect.objectContaining({ hallCount: 0, seatCount: 0 }));
       expect(page1.body.items[2].today).toEqual(
         expect.objectContaining({ closed: true, opens: null }),
       );

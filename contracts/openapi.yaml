@@ -1977,7 +1977,7 @@ paths:
         - staff: []
   /admin/theaters:
     get:
-      description: 'Admin only: the Theaters & halls list. Every theater in any status with its address, cover, main phone, today''s hours and whether it is open now, ordered by name, optionally filtered by status. Cursor-paginated: pass `nextCursor` back as `cursor`.'
+      description: 'Admin only: the Theaters & halls list. Every theater in any status with its address, cover, main phone, today''s hours, whether it is open now, and its draft and active halls and their seats (`hallCount`, `seatCount`), ordered by name, optionally filtered by status. Cursor-paginated: pass `nextCursor` back as `cursor`.'
       operationId: listTheaters
       parameters:
         - name: cursor
@@ -31067,6 +31067,14 @@ components:
           description: Today's hours.
           allOf:
             - $ref: '#/components/schemas/TodayHoursResponse'
+        hallCount:
+          type: integer
+          example: 6
+          description: Its draft and active halls (retired halls are left out); 0 when none.
+        seatCount:
+          type: integer
+          example: 1152
+          description: The seats of those halls (wheelchair spaces included, gaps not); 0 when none.
         updatedAt:
           type: string
           format: date-time
@@ -31084,6 +31092,8 @@ components:
         - mainPhone
         - openState
         - today
+        - hallCount
+        - seatCount
         - updatedAt
     TheaterListItemResponsePage:
       type: object

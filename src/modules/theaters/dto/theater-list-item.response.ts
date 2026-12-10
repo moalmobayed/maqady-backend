@@ -62,6 +62,20 @@ export class TheaterListItemResponse {
   today!: TodayHoursResponse;
 
   @ApiProperty({
+    type: 'integer',
+    example: 6,
+    description: 'Its draft and active halls (retired halls are left out); 0 when none.',
+  })
+  hallCount!: number;
+
+  @ApiProperty({
+    type: 'integer',
+    example: 1152,
+    description: 'The seats of those halls (wheelchair spaces included, gaps not); 0 when none.',
+  })
+  seatCount!: number;
+
+  @ApiProperty({
     type: String,
     format: 'date-time',
     example: '2026-10-16T14:52:00+03:00',

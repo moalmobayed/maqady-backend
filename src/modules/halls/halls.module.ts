@@ -1,3 +1,4 @@
+import { HallTheaterCapacity } from './hall-theater-capacity.service';
 import { Module } from '@nestjs/common';
 import { TheatersModule } from '../theaters/theaters.module';
 import { AdminHallsController } from './admin-halls.controller';
@@ -26,6 +27,7 @@ import { HallsService } from './halls.service';
     HallReadService,
     HallsService,
     HallLayoutService,
+    HallTheaterCapacity,
   ],
   exports: [HallReadService, HallLifecycleRegistry],
 })

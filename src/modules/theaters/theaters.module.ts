@@ -3,6 +3,7 @@ import { MediaModule } from '../media/media.module';
 import { AdminTheaterPhotosController } from './admin-theater-photos.controller';
 import { AdminTheaterSpecialDatesController } from './admin-theater-special-dates.controller';
 import { AdminTheatersController } from './admin-theaters.controller';
+import { RegisteredTheaterCapacity, TheaterCapacityService } from './theater-capacity.service';
 import { TheaterHoursRepository } from './theater-hours.repository';
 import { TheaterHoursService } from './theater-hours.service';
 import { TheaterLifecycleRegistry } from './theater-lifecycle.registry';
@@ -20,7 +21,8 @@ import { TheatersService } from './theaters.service';
  * - `TheaterReadService`: theaters by id, `lockForShare()`, and the active ones (U5, U7, U8);
  * - `TheaterHoursService`: opening windows, resolved hours and open states (U7, U8);
  * - `TheaterLifecycleRegistry`: publish requirements (U5's `active_hall`) and deletion
- *   blockers (U7's `has_showtimes`).
+ *   blockers (U7's `has_showtimes`);
+ * - `RegisteredTheaterCapacity`: where halls registers each theater's halls and seats.
  */
 @Module({
   imports: [MediaModule],
@@ -34,6 +36,8 @@ import { TheatersService } from './theaters.service';
     TheaterHoursRepository,
     TheaterPhotosRepository,
     TheaterLifecycleRegistry,
+    RegisteredTheaterCapacity,
+    { provide: TheaterCapacityService, useExisting: RegisteredTheaterCapacity },
     TheaterReadService,
     TheaterHoursService,
     TheatersService,
@@ -41,6 +45,11 @@ import { TheatersService } from './theaters.service';
     TheaterPhotosService,
     TheaterResponseMapper,
   ],
-  exports: [TheaterReadService, TheaterHoursService, TheaterLifecycleRegistry],
+  exports: [
+    TheaterReadService,
+    TheaterHoursService,
+    TheaterLifecycleRegistry,
+    RegisteredTheaterCapacity,
+  ],
 })
 export class TheatersModule {}

@@ -1,3 +1,4 @@
+import { RegisteredTheaterCapacity } from '../../../../src/modules/theaters/theater-capacity.service';
 import type { SlugService } from '../../../../src/common/slugs/slug.service';
 import type { AuditService } from '../../../../src/common/audit/audit.service';
 import type { StaffPrincipal } from '../../../../src/common/auth/types';
@@ -99,6 +100,7 @@ describe('TheatersService (collaborators mocked)', () => {
       {} as TheaterReadService,
       hours,
       lifecycle,
+      new RegisteredTheaterCapacity(),
       media as unknown as MediaService,
       transactions,
       audit as unknown as AuditService,
