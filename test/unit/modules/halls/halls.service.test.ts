@@ -210,6 +210,7 @@ describe('HallsService', () => {
       ['draft', 'active', 'hall.activated'],
       ['draft', 'retired', 'hall.retired'],
       ['active', 'retired', 'hall.retired'],
+      ['retired', 'active', 'hall.activated'],
     ])('allows %s → %s and audits it as %s', async (from, to, action) => {
       withHall(hallRow({ status: from }));
       await service.update(ACTOR, 7, { status: to });
@@ -222,7 +223,6 @@ describe('HallsService', () => {
 
     it.each<[HallStatus, HallStatus]>([
       ['active', 'draft'],
-      ['retired', 'active'],
       ['retired', 'draft'],
     ])('refuses %s → %s with CONFLICT naming both', async (from, to) => {
       withHall(hallRow({ status: from }));

@@ -15402,8 +15402,8 @@ paths:
 
         - `format` is the label customers see on the hall and on its showtime chips; prices stay by seat zone. `screenWidthMeters` and `screenHeightMeters` (metres, 1 to 50, at most 2 decimals) are sent together; both null clears the size. One side alone, or a number beside a null, is `VALIDATION_FAILED`. These change in any status, a retired hall's too.
         - `status: active` on a draft makes it schedulable; a theater is published only with an active hall.
-        - `status: retired` (from draft or active) keeps the hall for history and hides it from scheduling. It needs no scheduled showtime that has not ended (`HALL_NOT_RETIRABLE`, with `details.reasons`). Retiring is final. Retiring the last active hall of a published theater is allowed: the theater stays published.
-        - Any other status change (back to draft, out of retired) is `CONFLICT` with `details.from` and `details.to`.
+        - `status: retired` (from draft or active) keeps the hall for history and hides it from scheduling. It needs no scheduled showtime that has not ended (`HALL_NOT_RETIRABLE`, with `details.reasons`). `status: active` on a retired hall brings it back into scheduling. Retiring the last active hall of a published theater is allowed: the theater stays published.
+        - Any other status change (back to draft) is `CONFLICT` with `details.from` and `details.to`.
         - The name is unique among the theater's halls, ignoring letter case (`CONFLICT`).
         - A request that changes nothing answers `200` and records nothing.
         - Recorded in the activity log: one `hall.updated` naming the changed fields, and the status change.

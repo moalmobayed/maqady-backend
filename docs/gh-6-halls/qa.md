@@ -191,7 +191,7 @@ HTTP/1.1 201 Created
 $ PATCH Hall 2 {status: retired} (draft to retired)
 HTTP/1.1 200 OK
 {"name":"Hall 2","status":"retired"}
-$ PATCH Hall 2 {status: active} (retired is final)
+$ PATCH Hall 2 {status: active} (retired was final at this QA; since changed, a retired hall can be reactivated)
 HTTP/1.1 409 Conflict
 {"code":"CONFLICT","details":{"from":"retired","to":"active"}}
 $ PUT layout of retired Hall 2
