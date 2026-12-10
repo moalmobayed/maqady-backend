@@ -3,9 +3,13 @@ import { AdminCustomersQuery } from '../../admin-customers/dto/admin-customers.q
 
 /**
  * `GET /admin/exports/customers.csv` (PRD "Customers (current filters)"): exactly the filters of
- * `GET /admin/customers`, validated by the same decorators, without `cursor` and `limit`.
+ * `GET /admin/customers`, validated by the same decorators, without the paging (`cursor`, `limit`, `page`, `pageSize`, `sort`, `order`).
  */
 export class ExportCustomersQuery extends OmitType(AdminCustomersQuery, [
   'cursor',
   'limit',
+  'page',
+  'pageSize',
+  'sort',
+  'order',
 ] as const) {}

@@ -9,3 +9,6 @@
  * A null sort key (a nullable sort column) is accepted for every kind.
  */
 export const SORT_KEY_KINDS = ['instant', 'text', 'number'] as const;
+
+/** The direction of a page-mode sort (ADR 0005): `asc` or `desc`. */
+export const SORT_ORDERS = ['asc', 'desc'] as const;

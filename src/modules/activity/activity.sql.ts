@@ -1,5 +1,15 @@
 import { cinemaDayBounds } from '../../common/time/time';
-import type { ActivityFilter, ActivitySqlCondition } from './types';
+import type { SortTerms } from '../../common/pagination/types';
+import type { ActivityFilter, ActivitySort, ActivitySqlCondition } from './types';
+
+/**
+ * The `ORDER BY` of each page-mode sort of `GET /admin/activity` (ADR 0005), then `e.id` in the
+ * same direction: `occurredAt` on `idx_audit_events_occurred_at` (or a filter's index, each ending
+ * in `occurred_at`).
+ */
+export const ACTIVITY_SORT_TERMS: SortTerms<ActivitySort> = {
+  occurredAt: [{ sql: 'e.occurred_at' }],
+};
 
 /**
  * The conditions of `GET /admin/activity` on `audit_events e`, ANDed by the repository. Every

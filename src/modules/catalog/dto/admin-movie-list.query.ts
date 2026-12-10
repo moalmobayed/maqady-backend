@@ -1,13 +1,21 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, IsOptional, IsString, Length } from 'class-validator';
-import { PageQuery } from '../../../common/pagination/dto/page-query.dto';
-import { MAX_SEARCH_LENGTH, MIN_SEARCH_LENGTH } from '../catalog.constants';
-import { MOVIE_STATUSES } from '../enums';
+import { PageNumberQueryOf } from '../../../common/pagination/dto/page-number-query.dto';
+import {
+  DEFAULT_ADMIN_MOVIE_SORT,
+  MAX_SEARCH_LENGTH,
+  MIN_SEARCH_LENGTH,
+} from '../catalog.constants';
+import { ADMIN_MOVIE_SORTS, MOVIE_STATUSES } from '../enums';
 import type { MovieStatus } from '../types';
 import { Trim } from './catalog.validators';
 
-/** `GET /admin/movies?q=&status=&cursor=&limit=`. */
-export class AdminMovieListQuery extends PageQuery {
+/** `GET /admin/movies?q=&status=&cursor=&limit=`, or `&page=&pageSize=&sort=&order=` (ADR 0005). */
+export class AdminMovieListQuery extends PageNumberQueryOf(
+  ADMIN_MOVIE_SORTS,
+  'AdminMovieSort',
+  DEFAULT_ADMIN_MOVIE_SORT,
+) {
   @ApiPropertyOptional({
     type: String,
     minLength: MIN_SEARCH_LENGTH,

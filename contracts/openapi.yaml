@@ -928,7 +928,10 @@ paths:
         - staff: []
   /admin/staff:
     get:
-      description: 'Admin only: the Staff screen. Every member with name, email, role, status and last sign-in, ordered by name, optionally filtered by role and status. Cursor-paginated: pass `nextCursor` back as `cursor`.'
+      description: |-
+        Admin only: the Staff screen. Every member with name, email, role, status and last sign-in, ordered by name, optionally filtered by role and status. Cursor-paginated: pass `nextCursor` back as `cursor`.
+
+        Page mode (admin tables, ADR 0005): send `page` (from 1) and optionally `pageSize` (1 to 100, default 25), `sort` and `order` (`asc` or `desc`, default `desc`) for `{ items, nextCursor: null, total, page, pageSize, totalPages }`, sorted by `sort` then id in the same direction, with `total` under the same filters. A page past the last one has no items. `page` with `cursor` or `limit`, or `pageSize`, `sort` or `order` without `page`, is `VALIDATION_FAILED`; without `page` the list is cursor-paged as before. Sorts: `createdAt` (default; when the member was added), `name`, `email`, `role`, `status`, `lastSignInAt` (never signed in last).
       operationId: listStaff
       parameters:
         - name: cursor
@@ -951,6 +954,39 @@ paths:
             default: 20
             example: 20
             type: integer
+        - name: page
+          required: false
+          in: query
+          description: 'Page mode: the page to answer, from 1. The answer adds `page`, `pageSize` and `totalPages` (`nextCursor` is null); a page past the last one has no items and the real `total`. Not with `cursor` or `limit`.'
+          schema:
+            minimum: 1
+            maximum: 1000000
+            nullable: false
+            example: 2
+            type: integer
+        - name: pageSize
+          required: false
+          in: query
+          description: 'Page mode only (needs `page`): rows per page, 1 to 100. Default 25.'
+          schema:
+            minimum: 1
+            maximum: 100
+            nullable: false
+            default: 25
+            example: 25
+            type: integer
+        - name: sort
+          required: false
+          in: query
+          description: 'Page mode only (needs `page`): the column to sort by. Default `createdAt`. Ties are broken by id, in the same direction.'
+          schema:
+            $ref: '#/components/schemas/StaffSort'
+        - name: order
+          required: false
+          in: query
+          description: 'Page mode only (needs `page`): `asc` or `desc`. Default `desc`. Empty values sort last either way.'
+          schema:
+            $ref: '#/components/schemas/SortOrder'
         - name: role
           required: false
           in: query
@@ -1977,7 +2013,10 @@ paths:
         - staff: []
   /admin/theaters:
     get:
-      description: 'Admin only: the Theaters & halls list. Every theater in any status with its address, cover, main phone, today''s hours, whether it is open now, and its draft and active halls and their seats (`hallCount`, `seatCount`), ordered by name, optionally filtered by status. Cursor-paginated: pass `nextCursor` back as `cursor`.'
+      description: |-
+        Admin only: the Theaters & halls list. Every theater in any status with its address, cover, main phone, today's hours, whether it is open now, and its draft and active halls and their seats (`hallCount`, `seatCount`), ordered by name, optionally filtered by status. Cursor-paginated: pass `nextCursor` back as `cursor`.
+
+        Page mode (admin tables, ADR 0005): send `page` (from 1) and optionally `pageSize` (1 to 100, default 25), `sort` and `order` (`asc` or `desc`, default `desc`) for `{ items, nextCursor: null, total, page, pageSize, totalPages }`, sorted by `sort` then id in the same direction, with `total` under the same filters. A page past the last one has no items. `page` with `cursor` or `limit`, or `pageSize`, `sort` or `order` without `page`, is `VALIDATION_FAILED`; without `page` the list is cursor-paged as before. Sorts: `createdAt` (default; when the theater was added), `name`, `city`, `status`.
       operationId: listTheaters
       parameters:
         - name: cursor
@@ -2000,6 +2039,39 @@ paths:
             default: 20
             example: 20
             type: integer
+        - name: page
+          required: false
+          in: query
+          description: 'Page mode: the page to answer, from 1. The answer adds `page`, `pageSize` and `totalPages` (`nextCursor` is null); a page past the last one has no items and the real `total`. Not with `cursor` or `limit`.'
+          schema:
+            minimum: 1
+            maximum: 1000000
+            nullable: false
+            example: 2
+            type: integer
+        - name: pageSize
+          required: false
+          in: query
+          description: 'Page mode only (needs `page`): rows per page, 1 to 100. Default 25.'
+          schema:
+            minimum: 1
+            maximum: 100
+            nullable: false
+            default: 25
+            example: 25
+            type: integer
+        - name: sort
+          required: false
+          in: query
+          description: 'Page mode only (needs `page`): the column to sort by. Default `createdAt`. Ties are broken by id, in the same direction.'
+          schema:
+            $ref: '#/components/schemas/TheaterSort'
+        - name: order
+          required: false
+          in: query
+          description: 'Page mode only (needs `page`): `asc` or `desc`. Default `desc`. Empty values sort last either way.'
+          schema:
+            $ref: '#/components/schemas/SortOrder'
         - name: status
           required: false
           in: query
@@ -6279,6 +6351,8 @@ paths:
         - Filter by `channel`, `status`, and a time range: `from` (inclusive) and `to` (exclusive), as ISO 8601 instants with their offset.
         - One-time links (invites, resets, verification) are never shown: they read `[one-time link hidden]`.
         - Cursor-paginated: pass `nextCursor` back as `cursor`.
+
+        Page mode (admin tables, ADR 0005): send `page` (from 1) and optionally `pageSize` (1 to 100, default 25), `sort` and `order` (`asc` or `desc`, default `desc`) for `{ items, nextCursor: null, total, page, pageSize, totalPages }`, sorted by `sort` then id in the same direction, with `total` under the same filters. A page past the last one has no items. `page` with `cursor` or `limit`, or `pageSize`, `sort` or `order` without `page`, is `VALIDATION_FAILED`; without `page` the list is cursor-paged as before. Sorts: `createdAt` (default).
       operationId: listMessages
       parameters:
         - name: cursor
@@ -6301,6 +6375,39 @@ paths:
             default: 20
             example: 20
             type: integer
+        - name: page
+          required: false
+          in: query
+          description: 'Page mode: the page to answer, from 1. The answer adds `page`, `pageSize` and `totalPages` (`nextCursor` is null); a page past the last one has no items and the real `total`. Not with `cursor` or `limit`.'
+          schema:
+            minimum: 1
+            maximum: 1000000
+            nullable: false
+            example: 2
+            type: integer
+        - name: pageSize
+          required: false
+          in: query
+          description: 'Page mode only (needs `page`): rows per page, 1 to 100. Default 25.'
+          schema:
+            minimum: 1
+            maximum: 100
+            nullable: false
+            default: 25
+            example: 25
+            type: integer
+        - name: sort
+          required: false
+          in: query
+          description: 'Page mode only (needs `page`): the column to sort by. Default `createdAt`. Ties are broken by id, in the same direction.'
+          schema:
+            $ref: '#/components/schemas/MessageLogSort'
+        - name: order
+          required: false
+          in: query
+          description: 'Page mode only (needs `page`): `asc` or `desc`. Default `desc`. Empty values sort last either way.'
+          schema:
+            $ref: '#/components/schemas/SortOrder'
         - name: channel
           required: false
           in: query
@@ -8490,6 +8597,8 @@ paths:
         - `q` matches a title or the name of anyone credited on the movie, case-insensitively.
         - `status` filters the list; `statusCounts` gives the count of every status for the same `q`, for the filter tabs.
         - Cursor-paginated: pass `nextCursor` back as `cursor`.
+
+        Page mode (admin tables, ADR 0005): send `page` (from 1) and optionally `pageSize` (1 to 100, default 25), `sort` and `order` (`asc` or `desc`, default `desc`) for `{ items, nextCursor: null, total, page, pageSize, totalPages }`, sorted by `sort` then id in the same direction, with `total` under the same filters. A page past the last one has no items. `page` with `cursor` or `limit`, or `pageSize`, `sort` or `order` without `page`, is `VALIDATION_FAILED`; without `page` the list is cursor-paged as before. Sorts: `createdAt` (default; when the movie was added), `title`, `releaseDate` (movies without one last), `status` (the stored status: `archived`, `coming_soon`, `draft`, `now_showing`).
       operationId: listMovies
       parameters:
         - name: cursor
@@ -8512,6 +8621,39 @@ paths:
             default: 20
             example: 20
             type: integer
+        - name: page
+          required: false
+          in: query
+          description: 'Page mode: the page to answer, from 1. The answer adds `page`, `pageSize` and `totalPages` (`nextCursor` is null); a page past the last one has no items and the real `total`. Not with `cursor` or `limit`.'
+          schema:
+            minimum: 1
+            maximum: 1000000
+            nullable: false
+            example: 2
+            type: integer
+        - name: pageSize
+          required: false
+          in: query
+          description: 'Page mode only (needs `page`): rows per page, 1 to 100. Default 25.'
+          schema:
+            minimum: 1
+            maximum: 100
+            nullable: false
+            default: 25
+            example: 25
+            type: integer
+        - name: sort
+          required: false
+          in: query
+          description: 'Page mode only (needs `page`): the column to sort by. Default `createdAt`. Ties are broken by id, in the same direction.'
+          schema:
+            $ref: '#/components/schemas/AdminMovieSort'
+        - name: order
+          required: false
+          in: query
+          description: 'Page mode only (needs `page`): `asc` or `desc`. Default `desc`. Empty values sort last either way.'
+          schema:
+            $ref: '#/components/schemas/SortOrder'
         - name: q
           required: false
           in: query
@@ -12650,6 +12792,8 @@ paths:
         - `q` matches part of the name, case-insensitively.
         - `roleGroup`: Actors (actor, voice), Directors, Writers or Crew (producer, cinematographer, composer), by a role set on the person or one they are credited in.
         - Cursor-paginated: pass `nextCursor` back as `cursor`.
+
+        Page mode (admin tables, ADR 0005): send `page` (from 1) and optionally `pageSize` (1 to 100, default 25), `sort` and `order` (`asc` or `desc`, default `desc`) for `{ items, nextCursor: null, total, page, pageSize, totalPages }`, sorted by `sort` then id in the same direction, with `total` under the same filters. A page past the last one has no items. `page` with `cursor` or `limit`, or `pageSize`, `sort` or `order` without `page`, is `VALIDATION_FAILED`; without `page` the list is cursor-paged as before. Sorts: `createdAt` (default; when the person was added), `name`.
       operationId: listPeople
       parameters:
         - name: cursor
@@ -12672,6 +12816,39 @@ paths:
             default: 20
             example: 20
             type: integer
+        - name: page
+          required: false
+          in: query
+          description: 'Page mode: the page to answer, from 1. The answer adds `page`, `pageSize` and `totalPages` (`nextCursor` is null); a page past the last one has no items and the real `total`. Not with `cursor` or `limit`.'
+          schema:
+            minimum: 1
+            maximum: 1000000
+            nullable: false
+            example: 2
+            type: integer
+        - name: pageSize
+          required: false
+          in: query
+          description: 'Page mode only (needs `page`): rows per page, 1 to 100. Default 25.'
+          schema:
+            minimum: 1
+            maximum: 100
+            nullable: false
+            default: 25
+            example: 25
+            type: integer
+        - name: sort
+          required: false
+          in: query
+          description: 'Page mode only (needs `page`): the column to sort by. Default `createdAt`. Ties are broken by id, in the same direction.'
+          schema:
+            $ref: '#/components/schemas/AdminPersonSort'
+        - name: order
+          required: false
+          in: query
+          description: 'Page mode only (needs `page`): `asc` or `desc`. Default `desc`. Empty values sort last either way.'
+          schema:
+            $ref: '#/components/schemas/SortOrder'
         - name: q
           required: false
           in: query
@@ -23882,6 +24059,8 @@ paths:
       description: |-
         Staff (box office or admin): the Bookings table (PRD A6), newest first, cursor-paged, with `total` under the same filters. Due slow payments are settled first, so nothing shows a stale `processing`.
 
+        Page mode (admin tables, ADR 0005): send `page` (from 1) and optionally `pageSize` (1 to 100, default 25), `sort` and `order` (`asc` or `desc`, default `desc`) for `{ items, nextCursor: null, total, page, pageSize, totalPages }`, sorted by `sort` then id in the same direction, with `total` under the same filters. A page past the last one has no items. `page` with `cursor` or `limit`, or `pageSize`, `sort` or `order` without `page`, is `VALIDATION_FAILED`; without `page` the list is cursor-paged as before. Sorts: `createdAt` (default), `startsAt` (the showtime's start), `total`, `reference`, `status` (the status shown now, by name).
+
         - `q` searches a booking reference exactly (any case), else part of the contact name, email or phone (case-insensitive; a local Egyptian mobile such as `01012345678` also finds `+201012345678`).
         - Filters combine: `theaterId`, `movieId`, `status` (decided now from stored times), `channel`, `method` (a sale payment of that method), `dateFrom` / `dateTo` (cinema dates the booking was made on, inclusive), `customerId` (one customer's bookings, the Customers drawer).
         - Each row carries the contact, the showtime header, the seats, the total, the latest payment and the check-in.
@@ -23907,6 +24086,39 @@ paths:
             default: 20
             example: 20
             type: integer
+        - name: page
+          required: false
+          in: query
+          description: 'Page mode: the page to answer, from 1. The answer adds `page`, `pageSize` and `totalPages` (`nextCursor` is null); a page past the last one has no items and the real `total`. Not with `cursor` or `limit`.'
+          schema:
+            minimum: 1
+            maximum: 1000000
+            nullable: false
+            example: 2
+            type: integer
+        - name: pageSize
+          required: false
+          in: query
+          description: 'Page mode only (needs `page`): rows per page, 1 to 100. Default 25.'
+          schema:
+            minimum: 1
+            maximum: 100
+            nullable: false
+            default: 25
+            example: 25
+            type: integer
+        - name: sort
+          required: false
+          in: query
+          description: 'Page mode only (needs `page`): the column to sort by. Default `createdAt`. Ties are broken by id, in the same direction.'
+          schema:
+            $ref: '#/components/schemas/AdminBookingSort'
+        - name: order
+          required: false
+          in: query
+          description: 'Page mode only (needs `page`): `asc` or `desc`. Default `desc`. Empty values sort last either way.'
+          schema:
+            $ref: '#/components/schemas/SortOrder'
         - name: q
           required: false
           in: query
@@ -26800,8 +27012,11 @@ paths:
       description: |-
         Staff (box office or admin): the Customers table (PRD A7), newest account first, cursor-paged, with `total` under the same filters. Deleted (anonymised) accounts are never listed. Due slow payments are settled first, so the numbers match the Bookings screen.
 
+        Page mode (admin tables, ADR 0005): send `page` (from 1) and optionally `pageSize` (1 to 100, default 25), `sort` and `order` (`asc` or `desc`, default `desc`) for `{ items, nextCursor: null, total, page, pageSize, totalPages }`, sorted by `sort` then id in the same direction, with `total` under the same filters. A page past the last one has no items. `page` with `cursor` or `limit`, or `pageSize`, `sort` or `order` without `page`, is `VALIDATION_FAILED`; without `page` the list is cursor-paged as before. Sorts: `createdAt` (default; when the account was created), `name`, `email`.
+
         - `q` matches part of the name, email or phone, case-insensitively (a local Egyptian mobile such as `01012345678` also finds `+201012345678`).
         - `status` keeps only `active` or only `blocked` customers.
+        - `dateFrom` / `dateTo`: the cinema dates the account was created on, inclusive (06:00 to 06:00 Cairo time); `dateTo` before `dateFrom` is `VALIDATION_FAILED`.
         - Each row carries `stats`: Bookings (paid and not refunded), Spent, No-shows (shows that ended, never scanned) and Last booking.
       operationId: listAdminCustomers
       parameters:
@@ -26825,6 +27040,39 @@ paths:
             default: 20
             example: 20
             type: integer
+        - name: page
+          required: false
+          in: query
+          description: 'Page mode: the page to answer, from 1. The answer adds `page`, `pageSize` and `totalPages` (`nextCursor` is null); a page past the last one has no items and the real `total`. Not with `cursor` or `limit`.'
+          schema:
+            minimum: 1
+            maximum: 1000000
+            nullable: false
+            example: 2
+            type: integer
+        - name: pageSize
+          required: false
+          in: query
+          description: 'Page mode only (needs `page`): rows per page, 1 to 100. Default 25.'
+          schema:
+            minimum: 1
+            maximum: 100
+            nullable: false
+            default: 25
+            example: 25
+            type: integer
+        - name: sort
+          required: false
+          in: query
+          description: 'Page mode only (needs `page`): the column to sort by. Default `createdAt`. Ties are broken by id, in the same direction.'
+          schema:
+            $ref: '#/components/schemas/AdminCustomerSort'
+        - name: order
+          required: false
+          in: query
+          description: 'Page mode only (needs `page`): `asc` or `desc`. Default `desc`. Empty values sort last either way.'
+          schema:
+            $ref: '#/components/schemas/SortOrder'
         - name: q
           required: false
           in: query
@@ -26841,6 +27089,24 @@ paths:
           description: 'The status radio: only `active` or only `blocked` customers. Omit for All.'
           schema:
             $ref: '#/components/schemas/CustomerStatus'
+        - name: dateFrom
+          required: false
+          in: query
+          description: Accounts created on or after this cinema date (`YYYY-MM-DD`; a cinema day runs from 06:00 to 06:00 Cairo time). With `dateTo` for a range; both the same date for one day.
+          schema:
+            format: date
+            nullable: false
+            example: '2026-10-01'
+            type: string
+        - name: dateTo
+          required: false
+          in: query
+          description: 'Accounts created on or before this cinema date (inclusive: until 06:00 the next morning). Not before `dateFrom`.'
+          schema:
+            format: date
+            nullable: false
+            example: '2026-10-31'
+            type: string
       responses:
         '200':
           description: One page of customers
@@ -28102,6 +28368,8 @@ paths:
       description: |-
         Admins only (a box office token is `FORBIDDEN`): the Payments table (PRD A8), one row per charge or refund, newest first by when the money moved (or, while it has not, when the row was written), cursor-paged with `total` under the same filters. Due slow payments are settled first, so nothing shows a stale `pending`.
 
+        Page mode (admin tables, ADR 0005): send `page` (from 1) and optionally `pageSize` (1 to 100, default 25), `sort` and `order` (`asc` or `desc`, default `desc`) for `{ items, nextCursor: null, total, page, pageSize, totalPages }`, sorted by `sort` then id in the same direction, with `total` under the same filters. A page past the last one has no items. `page` with `cursor` or `limit`, or `pageSize`, `sort` or `order` without `page`, is `VALIDATION_FAILED`; without `page` the list is cursor-paged as before. Sorts: `occurredAt` (default), `amount` (as stored: a refund by its size).
+
         - `status` is what the screen shows: a charge is `pending` while processing, `succeeded`, `refunded` once its succeeded refunds reach its amount, or `failed` (`failureReason`: `declined`, or `cancelled` for a closed wallet); a refund is `pending` while a counter refund waits to be paid out, else `succeeded`. `ledgerStatus` is the stored status behind it.
         - A refund's `amount` is negative. A charge carries its refunds so far (`refundedAmount`) and those still waiting at the counter (`pendingRefundAmount`).
         - Filters combine: `kind`, `method`, `channel`, `status`, `theaterId`, `dateFrom` / `dateTo` (cinema dates of `occurredAt`, inclusive; the summary's period gives the same rows its KPIs count).
@@ -28128,6 +28396,39 @@ paths:
             default: 20
             example: 20
             type: integer
+        - name: page
+          required: false
+          in: query
+          description: 'Page mode: the page to answer, from 1. The answer adds `page`, `pageSize` and `totalPages` (`nextCursor` is null); a page past the last one has no items and the real `total`. Not with `cursor` or `limit`.'
+          schema:
+            minimum: 1
+            maximum: 1000000
+            nullable: false
+            example: 2
+            type: integer
+        - name: pageSize
+          required: false
+          in: query
+          description: 'Page mode only (needs `page`): rows per page, 1 to 100. Default 25.'
+          schema:
+            minimum: 1
+            maximum: 100
+            nullable: false
+            default: 25
+            example: 25
+            type: integer
+        - name: sort
+          required: false
+          in: query
+          description: 'Page mode only (needs `page`): the column to sort by. Default `occurredAt`. Ties are broken by id, in the same direction.'
+          schema:
+            $ref: '#/components/schemas/TransactionSort'
+        - name: order
+          required: false
+          in: query
+          description: 'Page mode only (needs `page`): `asc` or `desc`. Default `desc`. Empty values sort last either way.'
+          schema:
+            $ref: '#/components/schemas/SortOrder'
         - name: kind
           required: false
           in: query
@@ -29872,7 +30173,7 @@ paths:
 
         - Columns: Reference, Status, Payment status, Channel, Owner, Contact name, Contact email, Contact phone, Movie, Theater, Hall, Starts at, Cinema date, Seats (labels separated by spaces), Seat count, Total, Currency, Payment method, Card brand, Card last 4, Wallet, Receipt reference, Created at, Confirmed at, Checked in at.
         - Statuses are decided by the clock at the moment the export starts, after due slow payments are settled, as the list's are.
-        - The same validation as the list: `dateTo` before `dateFrom` or a malformed filter is `VALIDATION_FAILED`; `cursor` and `limit` are refused.
+        - The same validation as the list: `dateTo` before `dateFrom` or a malformed filter is `VALIDATION_FAILED`; `cursor`, `limit`, `page`, `pageSize`, `sort` and `order` are refused.
 
         Admins only (a box office token is `FORBIDDEN`). Downloaded as a file (`Content-Disposition: attachment; filename="maqady-<dataset>-<cinema date>.csv"`), never cached (`Cache-Control: private, no-store`): fetch it with the `Authorization` header and save the response, no token ever goes in a URL.
 
@@ -30144,11 +30445,11 @@ paths:
   /admin/exports/customers.csv:
     get:
       description: |-
-        "Export (Admin)" on the Customers table (PRD A7, "Customers (current filters)"): every customer `GET /admin/customers` lists with the same `q` and `status`, every page, newest account first, each row the list's row with its numbers. Deleted (anonymised) accounts are never in it.
+        "Export (Admin)" on the Customers table (PRD A7, "Customers (current filters)"): every customer `GET /admin/customers` lists with the same `q`, `status` and `dateFrom` / `dateTo` (cinema dates the account was created on, inclusive), every page, newest account first, each row the list's row with its numbers. Deleted (anonymised) accounts are never in it.
 
         - Columns: ID, Full name, Email, Phone, Status, Email verified, Email verified at, Joined at, Last sign-in at, Updated at, Bookings, Spent, Currency, No-shows, Last booking at.
         - Due slow payments are settled first, so the numbers match the Bookings screen.
-        - `cursor` and `limit` are refused.
+        - `dateTo` before `dateFrom` or a malformed filter is `VALIDATION_FAILED`; `cursor`, `limit`, `page`, `pageSize`, `sort` and `order` are refused.
 
         Admins only (a box office token is `FORBIDDEN`). Downloaded as a file (`Content-Disposition: attachment; filename="maqady-<dataset>-<cinema date>.csv"`), never cached (`Cache-Control: private, no-store`): fetch it with the `Authorization` header and save the response, no token ever goes in a URL.
 
@@ -30175,6 +30476,24 @@ paths:
           description: 'The status radio: only `active` or only `blocked` customers. Omit for All.'
           schema:
             $ref: '#/components/schemas/CustomerStatus'
+        - name: dateFrom
+          required: false
+          in: query
+          description: Accounts created on or after this cinema date (`YYYY-MM-DD`; a cinema day runs from 06:00 to 06:00 Cairo time). With `dateTo` for a range; both the same date for one day.
+          schema:
+            format: date
+            nullable: false
+            example: '2026-10-01'
+            type: string
+        - name: dateTo
+          required: false
+          in: query
+          description: 'Accounts created on or before this cinema date (inclusive: until 06:00 the next morning). Not before `dateFrom`.'
+          schema:
+            format: date
+            nullable: false
+            example: '2026-10-31'
+            type: string
       responses:
         '200':
           description: The customers as CSV
@@ -30367,7 +30686,7 @@ paths:
 
         - Columns: ID, Occurred at, Cinema date, Kind, Purpose, Method, Channel, Status (as the screen shows it), Failure reason, Ledger status, Amount (negative for a refund), Currency, Refund of payment, Refunded amount, Pending refund amount, Booking reference, Booking channel, Contact name, Theater ID, Theater, Card brand, Card last 4, Wallet, Receipt reference, Collected by, Paid out at, Paid out by, Created at, Completed at.
         - Due slow payments are settled first, so nothing shows a stale `pending`.
-        - `dateTo` before `dateFrom` or a malformed filter is `VALIDATION_FAILED`; `cursor` and `limit` are refused.
+        - `dateTo` before `dateFrom` or a malformed filter is `VALIDATION_FAILED`; `cursor`, `limit`, `page`, `pageSize`, `sort` and `order` are refused.
 
         Admins only (a box office token is `FORBIDDEN`). Downloaded as a file (`Content-Disposition: attachment; filename="maqady-<dataset>-<cinema date>.csv"`), never cached (`Cache-Control: private, no-store`): fetch it with the `Authorization` header and save the response, no token ever goes in a URL.
 
@@ -30619,6 +30938,8 @@ paths:
       description: |-
         Admins only (a box office token is `FORBIDDEN`): who did what across the dashboard (PRD "Activity log"), every recorded event, newest first, cursor-paged with `total` under the same filters. Never cached (`Cache-Control: private, no-store`).
 
+        Page mode (admin tables, ADR 0005): send `page` (from 1) and optionally `pageSize` (1 to 100, default 25), `sort` and `order` (`asc` or `desc`, default `desc`) for `{ items, nextCursor: null, total, page, pageSize, totalPages }`, sorted by `sort` then id in the same direction, with `total` under the same filters. A page past the last one has no items. `page` with `cursor` or `limit`, or `pageSize`, `sort` or `order` without `page`, is `VALIDATION_FAILED`; without `page` the list is cursor-paged as before. Sorts: `occurredAt` (default).
+
         - Each event: time (`occurredAt`, `cinemaDate`), who (`actor`: a staff member by name, a customer by id only, or the system), what (`action`, `changedFields`, `metadata`) and which item (`entity`; `booking.reference` for booking and payment events).
         - No personal data: events record the names of changed fields, never their values, and their metadata holds no name, email or phone. Every staff change, booking event and CSV export is here (`export.downloaded`).
         - Filters combine: `staffUserId` (a staff member's actions), `actorKind`, `entityType` (with `entityId` for one item), `action`, `dateFrom` / `dateTo` (cinema dates, inclusive).
@@ -30645,6 +30966,39 @@ paths:
             default: 20
             example: 20
             type: integer
+        - name: page
+          required: false
+          in: query
+          description: 'Page mode: the page to answer, from 1. The answer adds `page`, `pageSize` and `totalPages` (`nextCursor` is null); a page past the last one has no items and the real `total`. Not with `cursor` or `limit`.'
+          schema:
+            minimum: 1
+            maximum: 1000000
+            nullable: false
+            example: 2
+            type: integer
+        - name: pageSize
+          required: false
+          in: query
+          description: 'Page mode only (needs `page`): rows per page, 1 to 100. Default 25.'
+          schema:
+            minimum: 1
+            maximum: 100
+            nullable: false
+            default: 25
+            example: 25
+            type: integer
+        - name: sort
+          required: false
+          in: query
+          description: 'Page mode only (needs `page`): the column to sort by. Default `occurredAt`. Ties are broken by id, in the same direction.'
+          schema:
+            $ref: '#/components/schemas/ActivitySort'
+        - name: order
+          required: false
+          in: query
+          description: 'Page mode only (needs `page`): `asc` or `desc`. Default `desc`. Empty values sort last either way.'
+          schema:
+            $ref: '#/components/schemas/SortOrder'
         - name: staffUserId
           required: false
           in: query
@@ -31091,6 +31445,20 @@ components:
         - fullName
         - email
         - role
+    StaffSort:
+      type: string
+      enum:
+        - createdAt
+        - name
+        - email
+        - role
+        - status
+        - lastSignInAt
+    SortOrder:
+      type: string
+      enum:
+        - asc
+        - desc
     StaffStatus:
       type: string
       enum:
@@ -31168,6 +31536,24 @@ components:
           nullable: false
           example: 42
           description: How many items the whole list has, with the same filters.
+        page:
+          type: integer
+          minimum: 1
+          nullable: false
+          example: 2
+          description: 'The page answered, from 1. Page mode only: present when the request sent `page`.'
+        pageSize:
+          type: integer
+          minimum: 1
+          nullable: false
+          example: 25
+          description: 'Rows per page. Page mode only: present when the request sent `page`.'
+        totalPages:
+          type: integer
+          minimum: 0
+          nullable: false
+          example: 4
+          description: '`ceil(total / pageSize)`; 0 when nothing matches. Page mode only: present when the request sent `page`.'
       required:
         - items
         - nextCursor
@@ -31233,6 +31619,13 @@ components:
       required:
         - staffUserId
         - expiresAt
+    TheaterSort:
+      type: string
+      enum:
+        - createdAt
+        - name
+        - city
+        - status
     TheaterStatus:
       type: string
       enum:
@@ -31462,6 +31855,24 @@ components:
           nullable: false
           example: 42
           description: How many items the whole list has, with the same filters.
+        page:
+          type: integer
+          minimum: 1
+          nullable: false
+          example: 2
+          description: 'The page answered, from 1. Page mode only: present when the request sent `page`.'
+        pageSize:
+          type: integer
+          minimum: 1
+          nullable: false
+          example: 25
+          description: 'Rows per page. Page mode only: present when the request sent `page`.'
+        totalPages:
+          type: integer
+          minimum: 0
+          nullable: false
+          example: 4
+          description: '`ceil(total / pageSize)`; 0 when nothing matches. Page mode only: present when the request sent `page`.'
       required:
         - items
         - nextCursor
@@ -32205,6 +32616,10 @@ components:
           maximum: 19
           example: 0
           description: The place in the gallery, from 0 (first). Past the last place means last. The other photos keep their order.
+    MessageLogSort:
+      type: string
+      enum:
+        - createdAt
     MessageChannel:
       type: string
       enum:
@@ -32341,6 +32756,24 @@ components:
           nullable: false
           example: 42
           description: How many items the whole list has, with the same filters.
+        page:
+          type: integer
+          minimum: 1
+          nullable: false
+          example: 2
+          description: 'The page answered, from 1. Page mode only: present when the request sent `page`.'
+        pageSize:
+          type: integer
+          minimum: 1
+          nullable: false
+          example: 25
+          description: 'Rows per page. Page mode only: present when the request sent `page`.'
+        totalPages:
+          type: integer
+          minimum: 0
+          nullable: false
+          example: 4
+          description: '`ceil(total / pageSize)`; 0 when nothing matches. Page mode only: present when the request sent `page`.'
       required:
         - items
         - nextCursor
@@ -32739,6 +33172,13 @@ components:
         - kind
         - customer
         - staff
+    AdminMovieSort:
+      type: string
+      enum:
+        - createdAt
+        - title
+        - releaseDate
+        - status
     CatalogMovieStatus:
       type: string
       enum:
@@ -32937,6 +33377,24 @@ components:
           description: How many movies match the search in each status (the filter tabs).
           allOf:
             - $ref: '#/components/schemas/StatusCountsResponse'
+        page:
+          type: integer
+          minimum: 1
+          nullable: false
+          example: 2
+          description: 'The page answered, from 1. Page mode only: present when the request sent `page`.'
+        pageSize:
+          type: integer
+          minimum: 1
+          nullable: false
+          example: 25
+          description: 'Rows per page. Page mode only: present when the request sent `page`.'
+        totalPages:
+          type: integer
+          minimum: 0
+          nullable: false
+          example: 4
+          description: '`ceil(total / pageSize)`; 0 when nothing matches. Page mode only: present when the request sent `page`.'
       required:
         - items
         - nextCursor
@@ -33764,6 +34222,11 @@ components:
           maximum: 19
           example: 0
           description: Moves the video to this place in the list (0 is first); past the end means last. The others keep their order.
+    AdminPersonSort:
+      type: string
+      enum:
+        - name
+        - createdAt
     RoleGroup:
       type: string
       enum:
@@ -33872,6 +34335,24 @@ components:
           nullable: false
           example: 42
           description: How many items the whole list has, with the same filters.
+        page:
+          type: integer
+          minimum: 1
+          nullable: false
+          example: 2
+          description: 'The page answered, from 1. Page mode only: present when the request sent `page`.'
+        pageSize:
+          type: integer
+          minimum: 1
+          nullable: false
+          example: 25
+          description: 'Rows per page. Page mode only: present when the request sent `page`.'
+        totalPages:
+          type: integer
+          minimum: 0
+          nullable: false
+          example: 4
+          description: '`ceil(total / pageSize)`; 0 when nothing matches. Page mode only: present when the request sent `page`.'
       required:
         - items
         - nextCursor
@@ -38764,6 +39245,14 @@ components:
         - checkedInAt
         - scannedAt
         - booking
+    AdminBookingSort:
+      type: string
+      enum:
+        - createdAt
+        - startsAt
+        - total
+        - reference
+        - status
     BookingContact:
       type: object
       properties:
@@ -38908,6 +39397,24 @@ components:
           nullable: false
           example: 42
           description: How many items the whole list has, with the same filters.
+        page:
+          type: integer
+          minimum: 1
+          nullable: false
+          example: 2
+          description: 'The page answered, from 1. Page mode only: present when the request sent `page`.'
+        pageSize:
+          type: integer
+          minimum: 1
+          nullable: false
+          example: 25
+          description: 'Rows per page. Page mode only: present when the request sent `page`.'
+        totalPages:
+          type: integer
+          minimum: 0
+          nullable: false
+          example: 4
+          description: '`ceil(total / pageSize)`; 0 when nothing matches. Page mode only: present when the request sent `page`.'
       required:
         - items
         - nextCursor
@@ -39920,6 +40427,12 @@ components:
         - liveHoldCount
         - emailCount
         - smsCount
+    AdminCustomerSort:
+      type: string
+      enum:
+        - createdAt
+        - name
+        - email
     CustomerStats:
       type: object
       properties:
@@ -40047,6 +40560,24 @@ components:
           nullable: false
           example: 42
           description: How many items the whole list has, with the same filters.
+        page:
+          type: integer
+          minimum: 1
+          nullable: false
+          example: 2
+          description: 'The page answered, from 1. Page mode only: present when the request sent `page`.'
+        pageSize:
+          type: integer
+          minimum: 1
+          nullable: false
+          example: 25
+          description: 'Rows per page. Page mode only: present when the request sent `page`.'
+        totalPages:
+          type: integer
+          minimum: 0
+          nullable: false
+          example: 4
+          description: '`ceil(total / pageSize)`; 0 when nothing matches. Page mode only: present when the request sent `page`.'
       required:
         - items
         - nextCursor
@@ -40259,6 +40790,11 @@ components:
       required:
         - channel
         - queuedAt
+    TransactionSort:
+      type: string
+      enum:
+        - occurredAt
+        - amount
     PaymentChannel:
       type: string
       enum:
@@ -40502,6 +41038,24 @@ components:
           nullable: false
           example: 42
           description: How many items the whole list has, with the same filters.
+        page:
+          type: integer
+          minimum: 1
+          nullable: false
+          example: 2
+          description: 'The page answered, from 1. Page mode only: present when the request sent `page`.'
+        pageSize:
+          type: integer
+          minimum: 1
+          nullable: false
+          example: 25
+          description: 'Rows per page. Page mode only: present when the request sent `page`.'
+        totalPages:
+          type: integer
+          minimum: 0
+          nullable: false
+          example: 4
+          description: '`ceil(total / pageSize)`; 0 when nothing matches. Page mode only: present when the request sent `page`.'
       required:
         - items
         - nextCursor
@@ -42491,6 +43045,10 @@ components:
         - movies
         - people
         - theaters
+    ActivitySort:
+      type: string
+      enum:
+        - occurredAt
     ActivityActor:
       type: object
       properties:
@@ -42633,6 +43191,24 @@ components:
           nullable: false
           example: 1284
           description: How many events match, with the same filters.
+        page:
+          type: integer
+          minimum: 1
+          nullable: false
+          example: 2
+          description: 'The page answered, from 1. Page mode only: present when the request sent `page`.'
+        pageSize:
+          type: integer
+          minimum: 1
+          nullable: false
+          example: 25
+          description: 'Rows per page. Page mode only: present when the request sent `page`.'
+        totalPages:
+          type: integer
+          minimum: 0
+          nullable: false
+          example: 4
+          description: '`ceil(total / pageSize)`; 0 when nothing matches. Page mode only: present when the request sent `page`.'
       required:
         - items
         - nextCursor

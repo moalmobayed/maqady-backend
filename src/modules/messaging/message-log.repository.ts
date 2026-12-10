@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import type { Knex } from 'knex';
 import { TransactionContext } from '../../common/database/transaction-context';
-import type { PageRequest } from '../../common/pagination/types';
-import type { MessageLogDetailRow, MessageLogFilter, MessageLogRow } from './types';
+import { isPageNumberRequest } from '../../common/pagination/numbered-page';
+import { orderedPage } from '../../common/database/ordered-page';
+import type { ListRequest, SortTerms } from '../../common/pagination/types';
+import type { MessageLogDetailRow, MessageLogFilter, MessageLogRow, MessageLogSort } from './types';
 
 /** What the list shows. `payload_ciphertext` is never selected (design §13.1). */
 const LIST_COLUMNS = [
@@ -22,6 +24,14 @@ const LIST_COLUMNS = [
   'created_at',
 ] as const;
 
+/**
+ * The `ORDER BY` of each page-mode sort of the Message log (ADR 0005), then `id` in the same
+ * direction: `createdAt` on `idx_messages_created_at`.
+ */
+const MESSAGE_LOG_SORT_TERMS: SortTerms<MessageLogSort> = {
+  createdAt: [{ sql: 'created_at' }],
+};
+
 const DETAIL_COLUMNS = [
   ...LIST_COLUMNS,
   'body_text',
@@ -40,13 +50,21 @@ export class MessageLogRepository {
   constructor(private readonly db: TransactionContext) {}
 
   /**
-   * Up to `limit + 1` messages after the cursor, newest first (`idx_messages_created_at`). The
-   * cursor's sort key is the row's `created_at` as an ISO instant (checked by the service); it is
-   * bound as a `Date`, so Postgres never parses the client's text.
+   * Cursor mode: up to `limit + 1` messages after the cursor, newest first
+   * (`idx_messages_created_at`). The cursor's sort key is the row's `created_at` as an ISO instant
+   * (checked by the service); it is bound as a `Date`, so Postgres never parses the client's text.
+   * Page mode (ADR 0005): `pageSize` messages at the page's offset in the sort's order, then id
+   * (`MESSAGE_LOG_SORT_TERMS`).
    */
-  async list(filter: MessageLogFilter, page: PageRequest): Promise<MessageLogRow[]> {
-    const query = this.filtered(filter)
-      .select<MessageLogRow[]>(LIST_COLUMNS)
+  async list(
+    filter: MessageLogFilter,
+    page: ListRequest<MessageLogSort>,
+  ): Promise<MessageLogRow[]> {
+    const columns = this.filtered(filter).select<MessageLogRow[]>(LIST_COLUMNS);
+    if (isPageNumberRequest(page)) {
+      return orderedPage(columns, page, MESSAGE_LOG_SORT_TERMS, 'id');
+    }
+    const query = columns
       .orderBy([
         { column: 'created_at', order: 'desc' },
         { column: 'id', order: 'desc' },

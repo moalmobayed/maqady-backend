@@ -1,17 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { AppError } from '../../common/errors/app-error';
-import { toPage, toPageRequest } from '../../common/pagination/cursor';
+import { toPage } from '../../common/pagination/cursor';
+import { toListRequest } from '../../common/pagination/page-number';
 import { INVALID_CURSOR_MESSAGE } from '../../common/pagination/pagination.constants';
-import type { Page, PageQueryInput } from '../../common/pagination/types';
+import type { ListQueryInput, Page } from '../../common/pagination/types';
 import type { StaffRef } from '../bookings/types';
 import { StaffService } from '../staff/staff.service';
 import { ActivityRepository } from './activity.repository';
-import type { ActivityEvent, ActivityFilter, ActivityRow } from './types';
+import { DEFAULT_ACTIVITY_SORT } from './activity.constants';
+import type { ActivityEvent, ActivityFilter, ActivityRow, ActivitySort } from './types';
 
 /**
  * The admin Activity log (PRD "Activity log"; design §13.5): every audit event, newest first,
  * with who did it, what and to which item, filtered by staff member, actor kind, item type, one
- * item, action and cinema dates, cursor-paginated with `total`.
+ * item, action and cinema dates, cursor-paginated (or page-numbered, ADR 0005) with `total`.
  *
  * Audit events never hold personal data (design §13.5: changed field names, never values, and
  * `AuditService` refuses metadata keys that suggest personal data), so the event is shown whole.
@@ -29,8 +31,11 @@ export class ActivityService {
    * `VALIDATION_FAILED` for a tampered cursor, `entityId` without `entityType`, or `dateTo`
    * before `dateFrom`.
    */
-  async list(filter: ActivityFilter, query: PageQueryInput): Promise<Page<ActivityEvent>> {
-    const request = toPageRequest(query, 'instant');
+  async list(
+    filter: ActivityFilter,
+    query: ListQueryInput<ActivitySort>,
+  ): Promise<Page<ActivityEvent>> {
+    const request = toListRequest(query, 'instant', DEFAULT_ACTIVITY_SORT);
     if (request.after !== null && request.after.sortKey === null) {
       throw invalid('cursor', INVALID_CURSOR_MESSAGE);
     }

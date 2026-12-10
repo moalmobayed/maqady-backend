@@ -1,4 +1,5 @@
-import type { CUSTOMER_STATUSES } from './enums';
+import type { CalendarDate } from '../../common/time/types';
+import type { ADMIN_CUSTOMER_SORTS, CUSTOMER_STATUSES } from './enums';
 
 export type CustomerStatus = (typeof CUSTOMER_STATUSES)[number];
 
@@ -136,7 +137,14 @@ export interface AdminCustomerFilter {
   /** 2 to 100 characters, trimmed: part of the name, email or phone. */
   readonly q?: string;
   readonly status?: CustomerStatus;
+  /** The account was created from 06:00 Cairo time on this cinema date… */
+  readonly dateFrom?: CalendarDate;
+  /** …until 06:00 after this one (inclusive cinema dates). */
+  readonly dateTo?: CalendarDate;
 }
+
+/** A sort key of the admin Customers table's page mode (ADR 0005). */
+export type AdminCustomerSort = (typeof ADMIN_CUSTOMER_SORTS)[number];
 
 /** What an admin search looks for: a substring, and the E.164 form of a local mobile. */
 export interface CustomerSearch {

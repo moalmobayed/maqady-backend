@@ -25,7 +25,7 @@ const CSV_RESPONSE = {
 /**
  * The admin CSV exports (PRD "CSV exports"; design §11, §13.4): Overview (current view), Bookings
  * and Customers (current filters), Payments (chosen period). Each takes its screen's query
- * parameters without `cursor` and `limit`, and answers the whole filtered list.
+ * parameters without the paging ones (`cursor`, `limit`, `page`, `pageSize`, `sort`, `order`), and answers the whole filtered list.
  */
 @ApiTags('Admin: exports')
 @Controller('admin/exports')
@@ -75,7 +75,7 @@ export class ExportsController {
   @Header('Cache-Control', EXPORT_CACHE_CONTROL)
   @ApiOperation({
     summary: 'Export bookings as CSV',
-    description: `"Export" on the Bookings table (PRD A6, "Bookings (current filters)"): every booking \`GET /admin/bookings\` lists with the same filters (\`q\`, \`theaterId\`, \`movieId\`, \`status\`, \`channel\`, \`method\`, \`dateFrom\` / \`dateTo\`, \`customerId\`), every page, in its order (newest first), each row the list's row.\n\n- Columns: Reference, Status, Payment status, Channel, Owner, Contact name, Contact email, Contact phone, Movie, Theater, Hall, Starts at, Cinema date, Seats (labels separated by spaces), Seat count, Total, Currency, Payment method, Card brand, Card last 4, Wallet, Receipt reference, Created at, Confirmed at, Checked in at.\n- Statuses are decided by the clock at the moment the export starts, after due slow payments are settled, as the list's are.\n- The same validation as the list: \`dateTo\` before \`dateFrom\` or a malformed filter is \`VALIDATION_FAILED\`; \`cursor\` and \`limit\` are refused.\n\n${COMMON_RULES}`,
+    description: `"Export" on the Bookings table (PRD A6, "Bookings (current filters)"): every booking \`GET /admin/bookings\` lists with the same filters (\`q\`, \`theaterId\`, \`movieId\`, \`status\`, \`channel\`, \`method\`, \`dateFrom\` / \`dateTo\`, \`customerId\`), every page, in its order (newest first), each row the list's row.\n\n- Columns: Reference, Status, Payment status, Channel, Owner, Contact name, Contact email, Contact phone, Movie, Theater, Hall, Starts at, Cinema date, Seats (labels separated by spaces), Seat count, Total, Currency, Payment method, Card brand, Card last 4, Wallet, Receipt reference, Created at, Confirmed at, Checked in at.\n- Statuses are decided by the clock at the moment the export starts, after due slow payments are settled, as the list's are.\n- The same validation as the list: \`dateTo\` before \`dateFrom\` or a malformed filter is \`VALIDATION_FAILED\`; \`cursor\`, \`limit\`, \`page\`, \`pageSize\`, \`sort\` and \`order\` are refused.\n\n${COMMON_RULES}`,
   })
   @ApiProduces('text/csv')
   @ApiOkResponse({
@@ -116,7 +116,7 @@ export class ExportsController {
   @Header('Cache-Control', EXPORT_CACHE_CONTROL)
   @ApiOperation({
     summary: 'Export customers as CSV',
-    description: `"Export (Admin)" on the Customers table (PRD A7, "Customers (current filters)"): every customer \`GET /admin/customers\` lists with the same \`q\` and \`status\`, every page, newest account first, each row the list's row with its numbers. Deleted (anonymised) accounts are never in it.\n\n- Columns: ID, Full name, Email, Phone, Status, Email verified, Email verified at, Joined at, Last sign-in at, Updated at, Bookings, Spent, Currency, No-shows, Last booking at.\n- Due slow payments are settled first, so the numbers match the Bookings screen.\n- \`cursor\` and \`limit\` are refused.\n\n${COMMON_RULES}`,
+    description: `"Export (Admin)" on the Customers table (PRD A7, "Customers (current filters)"): every customer \`GET /admin/customers\` lists with the same \`q\`, \`status\` and \`dateFrom\` / \`dateTo\` (cinema dates the account was created on, inclusive), every page, newest account first, each row the list's row with its numbers. Deleted (anonymised) accounts are never in it.\n\n- Columns: ID, Full name, Email, Phone, Status, Email verified, Email verified at, Joined at, Last sign-in at, Updated at, Bookings, Spent, Currency, No-shows, Last booking at.\n- Due slow payments are settled first, so the numbers match the Bookings screen.\n- \`dateTo\` before \`dateFrom\` or a malformed filter is \`VALIDATION_FAILED\`; \`cursor\`, \`limit\`, \`page\`, \`pageSize\`, \`sort\` and \`order\` are refused.\n\n${COMMON_RULES}`,
   })
   @ApiProduces('text/csv')
   @ApiOkResponse({
@@ -140,6 +140,8 @@ export class ExportsController {
       await this.exports.customers(principal, {
         ...(query.q !== undefined ? { q: query.q } : {}),
         ...(query.status !== undefined ? { status: query.status } : {}),
+        ...(query.dateFrom !== undefined ? { dateFrom: query.dateFrom } : {}),
+        ...(query.dateTo !== undefined ? { dateTo: query.dateTo } : {}),
       }),
       response,
     );
@@ -150,7 +152,7 @@ export class ExportsController {
   @Header('Cache-Control', EXPORT_CACHE_CONTROL)
   @ApiOperation({
     summary: 'Export transactions as CSV',
-    description: `"Export for accounting" on the Payments page (PRD A8, "Payments for accounting (chosen period)"): every charge and refund \`GET /admin/payments\` lists with the same filters (\`kind\`, \`method\`, \`channel\`, \`status\`, \`theaterId\`, \`dateFrom\` / \`dateTo\`: cinema dates of when the money moved, inclusive), every page, newest first, each row the table's row.\n\n- Columns: ID, Occurred at, Cinema date, Kind, Purpose, Method, Channel, Status (as the screen shows it), Failure reason, Ledger status, Amount (negative for a refund), Currency, Refund of payment, Refunded amount, Pending refund amount, Booking reference, Booking channel, Contact name, Theater ID, Theater, Card brand, Card last 4, Wallet, Receipt reference, Collected by, Paid out at, Paid out by, Created at, Completed at.\n- Due slow payments are settled first, so nothing shows a stale \`pending\`.\n- \`dateTo\` before \`dateFrom\` or a malformed filter is \`VALIDATION_FAILED\`; \`cursor\` and \`limit\` are refused.\n\n${COMMON_RULES}`,
+    description: `"Export for accounting" on the Payments page (PRD A8, "Payments for accounting (chosen period)"): every charge and refund \`GET /admin/payments\` lists with the same filters (\`kind\`, \`method\`, \`channel\`, \`status\`, \`theaterId\`, \`dateFrom\` / \`dateTo\`: cinema dates of when the money moved, inclusive), every page, newest first, each row the table's row.\n\n- Columns: ID, Occurred at, Cinema date, Kind, Purpose, Method, Channel, Status (as the screen shows it), Failure reason, Ledger status, Amount (negative for a refund), Currency, Refund of payment, Refunded amount, Pending refund amount, Booking reference, Booking channel, Contact name, Theater ID, Theater, Card brand, Card last 4, Wallet, Receipt reference, Collected by, Paid out at, Paid out by, Created at, Completed at.\n- Due slow payments are settled first, so nothing shows a stale \`pending\`.\n- \`dateTo\` before \`dateFrom\` or a malformed filter is \`VALIDATION_FAILED\`; \`cursor\`, \`limit\`, \`page\`, \`pageSize\`, \`sort\` and \`order\` are refused.\n\n${COMMON_RULES}`,
   })
   @ApiProduces('text/csv')
   @ApiOkResponse({

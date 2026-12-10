@@ -3,7 +3,7 @@ import { ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } fro
 import { Admin, CurrentPrincipal } from '../../common/auth/access.decorators';
 import type { StaffPrincipal } from '../../common/auth/types';
 import { Strict } from '../../common/idempotency/idempotency.decorators';
-import { toPageRequest } from '../../common/pagination/cursor';
+import { PAGE_MODE_DOC, toListRequest } from '../../common/pagination/page-number';
 import type { Page } from '../../common/pagination/types';
 import {
   ApiErrorResponses,
@@ -17,6 +17,7 @@ import { StaffMemberParams } from './dto/staff-member.params';
 import { StaffMemberResponse } from './dto/staff-member.response';
 import { UpdateStaffMemberRequest } from './dto/update-staff-member.request';
 import { StaffOnboardingService } from './staff-onboarding.service';
+import { DEFAULT_STAFF_SORT } from './staff.constants';
 import { StaffService } from './staff.service';
 
 @ApiTags('Admin: staff')
@@ -32,7 +33,9 @@ export class StaffController {
   @ApiOperation({
     summary: 'List staff members',
     description:
-      'Admin only: the Staff screen. Every member with name, email, role, status and last sign-in, ordered by name, optionally filtered by role and status. Cursor-paginated: pass `nextCursor` back as `cursor`.',
+      'Admin only: the Staff screen. Every member with name, email, role, status and last sign-in, ordered by name, optionally filtered by role and status. Cursor-paginated: pass `nextCursor` back as `cursor`.\n\n' +
+      PAGE_MODE_DOC +
+      ' Sorts: `createdAt` (default; when the member was added), `name`, `email`, `role`, `status`, `lastSignInAt` (never signed in last).',
   })
   @ApiOkResponse({
     type: StaffMemberResponsePage,
@@ -46,7 +49,7 @@ export class StaffController {
         ...(query.role !== undefined ? { role: query.role } : {}),
         ...(query.status !== undefined ? { status: query.status } : {}),
       },
-      toPageRequest(query, 'text'),
+      toListRequest(query, 'text', DEFAULT_STAFF_SORT),
     );
     return { ...page, items: page.items.map((member) => StaffMemberResponse.from(member)) };
   }

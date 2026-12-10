@@ -15,6 +15,18 @@ export const BOOKING_DISPLAY_STATUSES = [
   'refunded',
 ] as const;
 
+/**
+ * What the admin Bookings table sorts by in page mode (ADR 0005): when the booking was made, when
+ * its showtime starts, its total, its reference, and the status shown now.
+ */
+export const ADMIN_BOOKING_SORTS = [
+  'createdAt',
+  'startsAt',
+  'total',
+  'reference',
+  'status',
+] as const;
+
 /** Where a booking was made (design §6.2 `bookings.channel`). Counter sales come with U13. */
 export const BOOKING_CHANNELS = ['online', 'counter'] as const;
 

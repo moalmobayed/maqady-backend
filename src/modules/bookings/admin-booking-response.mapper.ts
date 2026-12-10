@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { MoneyResponse } from '../../common/money/dto/money-response.dto';
 import type { Money } from '../../common/money/types';
+import { pageFieldsOf } from '../../common/pagination/numbered-page';
 import type { Page } from '../../common/pagination/types';
 import { formatCairoIso } from '../../common/time/time';
 import { BookingResponseMapper, toPaymentResponse } from './booking-response.mapper';
@@ -68,8 +69,7 @@ export class AdminBookingResponseMapper {
   ): InstanceType<typeof AdminBookingListItemPageResponse> {
     return Object.assign(new AdminBookingListItemPageResponse(), {
       items: page.items.map((item) => this.listItem(item)),
-      nextCursor: page.nextCursor,
-      total: page.total,
+      ...pageFieldsOf(page),
     });
   }
 

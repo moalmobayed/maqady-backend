@@ -134,4 +134,6 @@ export class AdminBookingListItemResponse {
 }
 
 /** `GET /admin/bookings`: one page, newest first. */
-export const AdminBookingListItemPageResponse = PageResponseOf(AdminBookingListItemResponse);
+export const AdminBookingListItemPageResponse = PageResponseOf(AdminBookingListItemResponse, {
+  pageNumbers: true,
+});

@@ -1,5 +1,13 @@
 import type { StaffRole } from '../../common/auth/types';
-import type { PASSWORD_SETUP_PURPOSES, SETTABLE_STAFF_STATUSES, STAFF_STATUSES } from './enums';
+import type {
+  PASSWORD_SETUP_PURPOSES,
+  SETTABLE_STAFF_STATUSES,
+  STAFF_SORTS,
+  STAFF_STATUSES,
+} from './enums';
+
+/** A sort key of the admin Staff table's page mode (ADR 0005). */
+export type StaffSort = (typeof STAFF_SORTS)[number];
 
 export type StaffStatus = (typeof STAFF_STATUSES)[number];
 

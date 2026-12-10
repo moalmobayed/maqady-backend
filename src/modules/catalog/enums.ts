@@ -45,3 +45,12 @@ export const PUBLISH_REQUIREMENTS = [
 
 /** Why a movie can't be featured, in the order `details.reasons` lists them. */
 export const FEATURE_BLOCKERS = ['not_public', 'no_hero_video'] as const;
+
+/**
+ * What the admin Movies table sorts by in page mode (ADR 0005): when the movie was added, its
+ * title, its release date (movies without one last), its stored status.
+ */
+export const ADMIN_MOVIE_SORTS = ['createdAt', 'title', 'releaseDate', 'status'] as const;
+
+/** What the admin People table sorts by in page mode (ADR 0005): the name, when added. */
+export const ADMIN_PERSON_SORTS = ['name', 'createdAt'] as const;

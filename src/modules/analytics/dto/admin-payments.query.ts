@@ -1,19 +1,24 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
-import { PageQuery } from '../../../common/pagination/dto/page-query.dto';
+import { PageNumberQueryOf } from '../../../common/pagination/dto/page-number-query.dto';
 import { PAYMENT_KINDS, PAYMENT_METHODS } from '../../payments/enums';
 import type { PaymentKind, PaymentMethod } from '../../payments/types';
 import { IsCinemaDate } from '../../showtimes/dto/showtime.validators';
-import { PAYMENT_CHANNELS, TRANSACTION_STATUSES } from '../enums';
+import { DEFAULT_TRANSACTION_SORT } from '../analytics.constants';
+import { PAYMENT_CHANNELS, TRANSACTION_SORTS, TRANSACTION_STATUSES } from '../enums';
 import type { PaymentChannel, TransactionStatus } from '../types';
 
 /**
  * `GET /admin/payments?kind=&method=&channel=&status=&theaterId=&dateFrom=&dateTo=&cursor=&limit=`
- * (PRD A8 "Filters by method, status and date range"). Every filter is optional and they combine
- * (AND).
+ * (PRD A8 "Filters by method, status and date range"), or `&page=&pageSize=&sort=&order=` in page
+ * mode (ADR 0005). Every filter is optional and they combine (AND).
  */
-export class AdminPaymentsQuery extends PageQuery {
+export class AdminPaymentsQuery extends PageNumberQueryOf(
+  TRANSACTION_SORTS,
+  'TransactionSort',
+  DEFAULT_TRANSACTION_SORT,
+) {
   @ApiPropertyOptional({
     enum: PAYMENT_KINDS,
     enumName: 'PaymentKind',

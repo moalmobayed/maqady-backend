@@ -143,7 +143,9 @@ export class AdminCustomerResponse {
   stats!: CustomerStatsResponse;
 }
 
-export const AdminCustomerPageResponse = PageResponseOf(AdminCustomerResponse);
+export const AdminCustomerPageResponse = PageResponseOf(AdminCustomerResponse, {
+  pageNumbers: true,
+});
 
 /** The Customers drawer (PRD A7): the customer, their stats and their newest bookings. */
 @ApiSchema({ name: 'AdminCustomerDetail' })

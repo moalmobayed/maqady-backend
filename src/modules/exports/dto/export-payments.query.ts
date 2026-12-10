@@ -9,4 +9,8 @@ import { AdminPaymentsQuery } from '../../analytics/dto/admin-payments.query';
 export class ExportPaymentsQuery extends OmitType(AdminPaymentsQuery, [
   'cursor',
   'limit',
+  'page',
+  'pageSize',
+  'sort',
+  'order',
 ] as const) {}

@@ -23,6 +23,7 @@ import type {
   RECONCILIATION_CHECKS,
   SHOWTIME_SLOTS,
   TRANSACTION_FAILURE_REASONS,
+  TRANSACTION_SORTS,
   TRANSACTION_STATUSES,
 } from './enums';
 
@@ -31,6 +32,9 @@ export type TransactionStatus = (typeof TRANSACTION_STATUSES)[number];
 export type TransactionFailureReason = (typeof TRANSACTION_FAILURE_REASONS)[number];
 
 export type PaymentChannel = (typeof PAYMENT_CHANNELS)[number];
+
+/** A sort key of the Payments table's page mode (ADR 0005). */
+export type TransactionSort = (typeof TRANSACTION_SORTS)[number];
 
 export type ReconciliationCheck = (typeof RECONCILIATION_CHECKS)[number];
 

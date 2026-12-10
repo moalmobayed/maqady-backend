@@ -1,4 +1,13 @@
-import type { DRAIN_MODES, MESSAGE_CHANNELS, MESSAGE_STATUSES, SEND_OUTCOME_KINDS } from './enums';
+import type {
+  DRAIN_MODES,
+  MESSAGE_CHANNELS,
+  MESSAGE_LOG_SORTS,
+  MESSAGE_STATUSES,
+  SEND_OUTCOME_KINDS,
+} from './enums';
+
+/** A sort key of the Message log's page mode (ADR 0005). */
+export type MessageLogSort = (typeof MESSAGE_LOG_SORTS)[number];
 
 export type MessageChannel = (typeof MESSAGE_CHANNELS)[number];
 export type MessageStatus = (typeof MESSAGE_STATUSES)[number];

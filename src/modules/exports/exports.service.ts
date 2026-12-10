@@ -108,6 +108,8 @@ export class ExportsService {
     return this.recorded(staff, 'customers', stream, {
       search: filter.q === undefined ? undefined : true,
       status: filter.status,
+      dateFrom: filter.dateFrom,
+      dateTo: filter.dateTo,
     });
   }
 

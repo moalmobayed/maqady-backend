@@ -2,7 +2,9 @@ import { Injectable } from '@nestjs/common';
 import type { Knex } from 'knex';
 import { TransactionContext } from '../../common/database/transaction-context';
 import { AppError } from '../../common/errors/app-error';
-import type { PageRequest } from '../../common/pagination/types';
+import { isPageNumberRequest } from '../../common/pagination/numbered-page';
+import { orderedPage } from '../../common/database/ordered-page';
+import type { ListRequest, SortTerms } from '../../common/pagination/types';
 import type {
   Facility,
   NewTheaterPhoneRow,
@@ -12,6 +14,7 @@ import type {
   TheaterPhoneRow,
   TheaterRow,
   TheaterRowUpdate,
+  TheaterSort,
   TheaterStatus,
 } from './types';
 
@@ -39,6 +42,17 @@ const THEATER_COLUMNS = [
   'created_at',
   'updated_at',
 ] as const;
+
+/**
+ * The `ORDER BY` of each page-mode sort of `GET /admin/theaters` (ADR 0005), then `id` in the same
+ * direction. One chain's theaters, a handful of rows, so each sorts the filtered rows.
+ */
+const THEATER_SORT_TERMS: SortTerms<TheaterSort> = {
+  createdAt: [{ sql: 'created_at' }],
+  name: [{ sql: 'name' }],
+  city: [{ sql: 'city' }],
+  status: [{ sql: 'status' }],
+};
 
 const PHONE_COLUMNS = ['theater_id', 'label', 'number', 'sort_order'] as const;
 
@@ -92,10 +106,15 @@ export class TheatersRepository {
     return this.theaters().select<TheaterRow[]>(THEATER_COLUMNS).where({ id }).forShare().first();
   }
 
-  /** Up to `limit + 1` theaters after the cursor, by name then id. */
-  async list(filter: TheaterListFilter, page: PageRequest): Promise<TheaterRow[]> {
-    const query = this.filtered(filter)
-      .select<TheaterRow[]>(THEATER_COLUMNS)
+  /**
+   * Cursor mode: up to `limit + 1` theaters after the cursor, by name then id. Page mode
+   * (ADR 0005): `pageSize` theaters at the page's offset in the sort's order, then id
+   * (`THEATER_SORT_TERMS`).
+   */
+  async list(filter: TheaterListFilter, page: ListRequest<TheaterSort>): Promise<TheaterRow[]> {
+    const columns = this.filtered(filter).select<TheaterRow[]>(THEATER_COLUMNS);
+    if (isPageNumberRequest(page)) return orderedPage(columns, page, THEATER_SORT_TERMS, 'id');
+    const query = columns
       .orderBy([
         { column: 'name', order: 'asc' },
         { column: 'id', order: 'asc' },

@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import type { Knex } from 'knex';
 import { TransactionContext } from '../../common/database/transaction-context';
-import type { PageRequest } from '../../common/pagination/types';
-import { activityConditions } from './activity.sql';
-import type { ActivityFilter, ActivityRow } from './types';
+import { isPageNumberRequest } from '../../common/pagination/numbered-page';
+import { orderedPage } from '../../common/database/ordered-page';
+import type { ListRequest } from '../../common/pagination/types';
+import { ACTIVITY_SORT_TERMS, activityConditions } from './activity.sql';
+import type { ActivityFilter, ActivityRow, ActivitySort } from './types';
 
 const EVENT_COLUMNS = [
   'e.id',
@@ -29,14 +31,19 @@ export class ActivityRepository {
   constructor(private readonly db: TransactionContext) {}
 
   /**
-   * Up to `limit + 1` events after the cursor, newest first (`occurred_at DESC, id DESC`,
-   * `idx_audit_events_occurred_at`). The cursor's sort key is an ISO instant (checked by the
-   * service), bound as a `Date`.
+   * Cursor mode: up to `limit + 1` events after the cursor, newest first (`occurred_at DESC,
+   * id DESC`, `idx_audit_events_occurred_at`). The cursor's sort key is an ISO instant (checked by
+   * the service), bound as a `Date`. Page mode (ADR 0005): `pageSize` events at the page's offset
+   * in the sort's order, then id (`ACTIVITY_SORT_TERMS`).
    */
-  async page(filter: ActivityFilter, page: PageRequest): Promise<ActivityRow[]> {
-    const query = this.events(filter)
+  async page(filter: ActivityFilter, page: ListRequest<ActivitySort>): Promise<ActivityRow[]> {
+    const columns = this.events(filter)
       .leftJoin({ b: 'bookings' }, 'b.id', 'e.booking_id')
-      .select<ActivityRow[]>([...EVENT_COLUMNS, 'b.reference AS booking_reference'])
+      .select<ActivityRow[]>([...EVENT_COLUMNS, 'b.reference AS booking_reference']);
+    if (isPageNumberRequest(page)) {
+      return orderedPage(columns, page, ACTIVITY_SORT_TERMS, 'e.id');
+    }
+    const query = columns
       .orderBy([
         { column: 'e.occurred_at', order: 'desc' },
         { column: 'e.id', order: 'desc' },

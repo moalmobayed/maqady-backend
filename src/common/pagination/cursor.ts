@@ -6,8 +6,10 @@ import {
   MAX_CURSOR_LENGTH,
   MAX_PAGE_SIZE,
 } from './pagination.constants';
+import { isPageNumberRequest, toNumberedPage } from './numbered-page';
 import type {
   CursorPosition,
+  ListRequest,
   Page,
   PageQueryInput,
   PageRequest,
@@ -73,15 +75,17 @@ export function toPageRequest(query: PageQueryInput, kind?: SortKeyKind): PageRe
 
 /**
  * Builds a page from up to `limit + 1` rows fetched in list order: the extra row only tells that
- * another page exists. `positionOf` gives a row's sort key and id for the cursor.
+ * another page exists. `positionOf` gives a row's sort key and id for the cursor. For a page-mode
+ * request (ADR 0005) it is `toNumberedPage()`: no cursor, and the page numbers.
  */
 export function toPage<Row, Item>(
   rows: readonly Row[],
-  request: PageRequest,
+  request: ListRequest,
   total: number,
   positionOf: (row: Row) => CursorPosition,
   toItem: (row: Row) => Item,
 ): Page<Item> {
+  if (isPageNumberRequest(request)) return toNumberedPage(rows, request, total, toItem);
   const pageRows = rows.slice(0, request.limit);
   const last = pageRows[pageRows.length - 1];
   const hasMore = rows.length > request.limit && last !== undefined;

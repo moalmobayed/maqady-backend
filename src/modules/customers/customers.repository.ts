@@ -3,11 +3,14 @@ import type { Knex } from 'knex';
 import { isPostgresError, SQLSTATE } from '../../common/database/postgres-errors';
 import { TransactionContext } from '../../common/database/transaction-context';
 import { AppError } from '../../common/errors/app-error';
-import type { PageRequest } from '../../common/pagination/types';
-import { customerListConditions } from './customer-search';
+import { isPageNumberRequest } from '../../common/pagination/numbered-page';
+import { orderedPage } from '../../common/database/ordered-page';
+import type { ListRequest } from '../../common/pagination/types';
+import { ADMIN_CUSTOMER_SORT_TERMS, customerListConditions } from './customer-search';
 import { LIVE_EMAIL_UNIQUE_INDEX } from './customers.constants';
 import type {
   AdminCustomerFilter,
+  AdminCustomerSort,
   CustomerDetailsUpdate,
   CustomerPrincipalRow,
   CustomerProfileUpdate,
@@ -141,13 +144,23 @@ export class CustomersRepository {
   // --- Admin customers (U15) ----------------------------------------------------------------
 
   /**
-   * One page of the admin customers list (PRD A7), `limit + 1` live rows, newest account first
-   * (`created_at DESC, id DESC`, `idx_customers_created_at`). The cursor's sort key is the
-   * account's `created_at` as an ISO instant, bound as a `Date`.
+   * One page of the admin customers list (PRD A7), live rows only.
+   *
+   * - Cursor mode: `limit + 1` rows, newest account first (`created_at DESC, id DESC`,
+   *   `idx_customers_created_at`). The cursor's sort key is the account's `created_at` as an ISO
+   *   instant, bound as a `Date`.
+   * - Page mode (ADR 0005): `pageSize` rows at the page's offset in the sort's order, then id
+   *   (`ADMIN_CUSTOMER_SORT_TERMS` names each sort's index).
    */
-  async pageForAdmin(filter: AdminCustomerFilter, page: PageRequest): Promise<CustomerRow[]> {
-    const query = this.adminCustomers(filter)
-      .select<CustomerRow[]>(CUSTOMER_COLUMNS)
+  async pageForAdmin(
+    filter: AdminCustomerFilter,
+    page: ListRequest<AdminCustomerSort>,
+  ): Promise<CustomerRow[]> {
+    const columns = this.adminCustomers(filter).select<CustomerRow[]>(CUSTOMER_COLUMNS);
+    if (isPageNumberRequest(page)) {
+      return orderedPage(columns, page, ADMIN_CUSTOMER_SORT_TERMS, 'id');
+    }
+    const query = columns
       .orderBy([
         { column: 'created_at', order: 'desc' },
         { column: 'id', order: 'desc' },

@@ -107,3 +107,7 @@ export const KNOWN_FOR_LIMIT = 2;
 
 /** How many days back the admin movie list's revenue column looks. */
 export const REVENUE_WINDOW_DAYS = 30;
+
+/** The admin Movies and People tables' page-mode sorts when none is sent (ADR 0005): newest first. */
+export const DEFAULT_ADMIN_MOVIE_SORT = 'createdAt';
+export const DEFAULT_ADMIN_PERSON_SORT = 'createdAt';

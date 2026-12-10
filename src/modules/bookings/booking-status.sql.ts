@@ -100,3 +100,24 @@ export function bookingStatusPredicate(
       return { sql: `(${b}.status = 'refunded')`, bindings: [] };
   }
 }
+
+/**
+ * The status shown at `now` as one SQL expression (the same rules as `bookingStatusPredicate()`),
+ * on a booking aliased `aliases.booking` and its showtime `aliases.showtime`: what the admin
+ * Bookings table sorts by for `sort=status` (ADR 0005). It depends on `now`, so no index serves
+ * it; the sort runs over the filtered rows.
+ */
+export function bookingStatusSql(aliases: StatusAliases, now: Date): SqlPredicate {
+  const b = aliases.booking;
+  const s = aliases.showtime;
+  return {
+    sql: `(CASE
+      WHEN ${b}.status = 'held' AND ${b}.hold_expires_at > ? THEN 'held'
+      WHEN ${b}.status = 'held' AND ${b}.has_declined_payment THEN 'failed'
+      WHEN ${b}.status = 'held' THEN 'abandoned'
+      WHEN ${b}.status = 'confirmed' AND ${s}.ends_at > ? THEN 'confirmed'
+      WHEN ${b}.status = 'confirmed' THEN 'completed'
+      ELSE 'refunded' END)`,
+    bindings: [now, now],
+  };
+}

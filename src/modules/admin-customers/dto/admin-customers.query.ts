@@ -1,20 +1,27 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsIn, IsOptional, IsString, MaxLength, MinLength, NotContains } from 'class-validator';
-import { PageQuery } from '../../../common/pagination/dto/page-query.dto';
+import { PageNumberQueryOf } from '../../../common/pagination/dto/page-number-query.dto';
 import {
   CUSTOMER_SEARCH_MAX_LENGTH,
   CUSTOMER_SEARCH_MIN_LENGTH,
+  DEFAULT_ADMIN_CUSTOMER_SORT,
   NUL_CHARACTER,
 } from '../../customers/customers.constants';
-import { CUSTOMER_STATUSES } from '../../customers/enums';
+import { ADMIN_CUSTOMER_SORTS, CUSTOMER_STATUSES } from '../../customers/enums';
+import { IsCinemaDate } from '../../showtimes/dto/showtime.validators';
 import type { CustomerStatus } from '../../customers/types';
 
 /**
- * `GET /admin/customers?q=&status=&cursor=&limit=` (PRD A7 search and status filter). Both
- * filters are optional and combine (AND).
+ * `GET /admin/customers?q=&status=&dateFrom=&dateTo=&cursor=&limit=` (PRD A7 search and status
+ * filter, and the sign-up period), or `&page=&pageSize=&sort=&order=` in page mode (ADR 0005).
+ * Every filter is optional and they combine (AND).
  */
-export class AdminCustomersQuery extends PageQuery {
+export class AdminCustomersQuery extends PageNumberQueryOf(
+  ADMIN_CUSTOMER_SORTS,
+  'AdminCustomerSort',
+  DEFAULT_ADMIN_CUSTOMER_SORT,
+) {
   @ApiPropertyOptional({
     type: String,
     nullable: false,
@@ -41,4 +48,28 @@ export class AdminCustomersQuery extends PageQuery {
   @IsOptional()
   @IsIn(CUSTOMER_STATUSES)
   status?: CustomerStatus;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date',
+    nullable: false,
+    example: '2026-10-01',
+    description:
+      'Accounts created on or after this cinema date (`YYYY-MM-DD`; a cinema day runs from 06:00 to 06:00 Cairo time). With `dateTo` for a range; both the same date for one day.',
+  })
+  @IsOptional()
+  @IsCinemaDate()
+  dateFrom?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date',
+    nullable: false,
+    example: '2026-10-31',
+    description:
+      'Accounts created on or before this cinema date (inclusive: until 06:00 the next morning). Not before `dateFrom`.',
+  })
+  @IsOptional()
+  @IsCinemaDate()
+  dateTo?: string;
 }

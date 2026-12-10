@@ -1,6 +1,7 @@
 import { ApiProperty, ApiSchema } from '@nestjs/swagger';
 import { ACTOR_KINDS } from '../../../common/audit/enums';
 import type { ActorKind, AuditMetadataValue } from '../../../common/audit/types';
+import { decoratePageNumbers } from '../../../common/pagination/dto/page-response.dto';
 import { StaffRefResponse } from '../../bookings/dto/admin-payment.response';
 
 /** Who acted. */
@@ -163,4 +164,9 @@ export class ActivityEventPageResponse {
     description: 'How many events match, with the same filters.',
   })
   total!: number;
+
+  page?: number;
+  pageSize?: number;
+  totalPages?: number;
 }
+decoratePageNumbers(ActivityEventPageResponse);

@@ -2,13 +2,16 @@ import { Injectable } from '@nestjs/common';
 import type { Knex } from 'knex';
 import { TransactionContext } from '../../common/database/transaction-context';
 import { AppError } from '../../common/errors/app-error';
-import type { PageRequest } from '../../common/pagination/types';
+import { isPageNumberRequest } from '../../common/pagination/numbered-page';
+import { orderedPage } from '../../common/database/ordered-page';
+import type { ListRequest, SortTerms } from '../../common/pagination/types';
 import { ADMIN_CREATE_LOCK_KEY } from './staff.constants';
 import type {
   NewStaffUserRow,
   StaffListFilter,
   StaffPasswordUpdate,
   StaffPrincipalRow,
+  StaffSort,
   StaffUserRow,
   StaffUserUpdate,
 } from './types';
@@ -24,6 +27,20 @@ const STAFF_COLUMNS = [
   'created_at',
   'updated_at',
 ] as const;
+
+/**
+ * The `ORDER BY` of each page-mode sort of `GET /admin/staff` (ADR 0005), then `id` in the same
+ * direction. `staff_users` holds one cinema's team, a few dozen rows, so each sorts the filtered
+ * rows; `email` reads its unique index.
+ */
+const STAFF_SORT_TERMS: SortTerms<StaffSort> = {
+  createdAt: [{ sql: 'created_at' }],
+  name: [{ sql: 'full_name' }],
+  email: [{ sql: 'email' }],
+  role: [{ sql: 'role' }],
+  status: [{ sql: 'status' }],
+  lastSignInAt: [{ sql: 'last_sign_in_at', nullable: true }],
+};
 
 /** `staff_users` (design §6.2). */
 @Injectable()
@@ -85,10 +102,15 @@ export class StaffRepository {
     return row !== undefined;
   }
 
-  /** Up to `limit + 1` members after the cursor, by full name then id. */
-  async list(filter: StaffListFilter, page: PageRequest): Promise<StaffUserRow[]> {
-    const query = this.filtered(filter)
-      .select<StaffUserRow[]>(STAFF_COLUMNS)
+  /**
+   * Cursor mode: up to `limit + 1` members after the cursor, by full name then id. Page mode
+   * (ADR 0005): `pageSize` members at the page's offset in the sort's order, then id
+   * (`STAFF_SORT_TERMS`).
+   */
+  async list(filter: StaffListFilter, page: ListRequest<StaffSort>): Promise<StaffUserRow[]> {
+    const columns = this.filtered(filter).select<StaffUserRow[]>(STAFF_COLUMNS);
+    if (isPageNumberRequest(page)) return orderedPage(columns, page, STAFF_SORT_TERMS, 'id');
+    const query = columns
       .orderBy([
         { column: 'full_name', order: 'asc' },
         { column: 'id', order: 'asc' },

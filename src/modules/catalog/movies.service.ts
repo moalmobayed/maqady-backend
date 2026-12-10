@@ -5,7 +5,7 @@ import type { StaffPrincipal } from '../../common/auth/types';
 import { TransactionRepository } from '../../common/database/transaction.repository';
 import { AppError } from '../../common/errors/app-error';
 import { toPage } from '../../common/pagination/cursor';
-import type { PageRequest } from '../../common/pagination/types';
+import type { ListRequest } from '../../common/pagination/types';
 import { Clock } from '../../common/time/clock';
 import { MediaService } from '../media/media.service';
 import { CatalogAssembler } from './catalog-assembler.service';
@@ -31,6 +31,7 @@ import type {
   AdminMovie,
   AdminMovieListFilter,
   AdminMoviePage,
+  AdminMovieSort,
   BulkArchiveResult,
   MovieChanges,
   MovieRatingState,
@@ -63,7 +64,10 @@ export class MoviesService {
   ) {}
 
   /** `GET /admin/movies`: newest first, with the status counts for the same search. */
-  async list(filter: AdminMovieListFilter, page: PageRequest): Promise<AdminMoviePage> {
+  async list(
+    filter: AdminMovieListFilter,
+    page: ListRequest<AdminMovieSort>,
+  ): Promise<AdminMoviePage> {
     const [rows, total, counts] = await inSequence([
       () => this.movies.adminList(filter, page),
       () => this.movies.adminCount(filter),
@@ -82,9 +86,8 @@ export class MoviesService {
     >;
     for (const count of counts) statusCounts[count.status] = count.count;
     return {
+      ...rowPage,
       items: await this.assembler.adminMovieListItems(rowPage.items, this.clock.now()),
-      nextCursor: rowPage.nextCursor,
-      total: rowPage.total,
       statusCounts: statusCounts,
     };
   }

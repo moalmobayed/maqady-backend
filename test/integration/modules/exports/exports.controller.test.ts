@@ -487,6 +487,56 @@ describe('CSV exports (integration)', () => {
       }
     });
 
+    it('filters by sign-up cinema date with dateFrom / dateTo, as the list does', async () => {
+      const ids = (rows: Record<string, string>[]) => rows.map((row) => Number(row.ID));
+      const nextDay = { dateFrom: '2026-10-11', dateTo: '2026-10-11' };
+      const late = csvObjects((await exportOk('customers', nextDay)).text);
+      expect(ids(late)).toEqual([customerIds.late]);
+      const list = await allPages<ListCustomer>(
+        testApp,
+        admin.authorization,
+        '/api/v1/admin/customers',
+        nextDay,
+      );
+      expect(late).toEqual(list.map(expectedCustomerRow));
+
+      const firstDay = ids(
+        csvObjects((await exportOk('customers', { dateTo: '2026-10-10' })).text),
+      );
+      expect(firstDay).not.toContain(customerIds.late);
+      for (const key of [...Object.keys(FORMULA_NAMES), 'wallet']) {
+        expect(firstDay).toContain(customerIds[key]);
+      }
+      expect(
+        ids(csvObjects((await exportOk('customers', { dateFrom: '2026-10-12' })).text)),
+      ).toEqual([]);
+      expect((await exportEvents()).map((event) => event.metadata)).toEqual([
+        { dataset: 'customers', dateFrom: '2026-10-11', dateTo: '2026-10-11' },
+        { dataset: 'customers', dateTo: '2026-10-10' },
+        { dataset: 'customers', dateFrom: '2026-10-12' },
+      ]);
+    });
+
+    it('refuses an inverted or malformed sign-up period as JSON', async () => {
+      for (const query of [
+        { dateFrom: '2026-10-11', dateTo: '2026-10-10' },
+        { dateFrom: '2026-13-01' },
+        { dateTo: '11/10/2026' },
+      ]) {
+        const response = await exportCsv(testApp, admin.authorization, 'customers', query);
+        expect(response.status).toBe(400);
+        expect(response.body.error.code).toBe('VALIDATION_FAILED');
+        const listed = await testApp
+          .http()
+          .get('/api/v1/admin/customers')
+          .query(query)
+          .set('Authorization', admin.authorization);
+        expect(listed.status).toBe(400);
+        expect(listed.body.error.code).toBe('VALIDATION_FAILED');
+      }
+      expect(await exportEvents()).toEqual([]);
+    });
+
     it('escapes the names and phones and records the search as a flag only', async () => {
       const rows = csvObjects((await exportOk('customers', { q: 'hassan' })).text);
       const names = rows.map((row) => row['Full name']).sort();

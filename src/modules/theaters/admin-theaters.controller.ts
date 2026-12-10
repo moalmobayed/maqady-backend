@@ -22,7 +22,7 @@ import { Admin, CurrentPrincipal } from '../../common/auth/access.decorators';
 import type { StaffPrincipal } from '../../common/auth/types';
 import { Strict } from '../../common/idempotency/idempotency.decorators';
 import { money } from '../../common/money/money';
-import { toPageRequest } from '../../common/pagination/cursor';
+import { PAGE_MODE_DOC, toListRequest } from '../../common/pagination/page-number';
 import type { Page } from '../../common/pagination/types';
 import {
   ApiErrorResponses,
@@ -40,6 +40,7 @@ import { TheaterListItemResponsePage } from './dto/theater-page.response';
 import { TheaterResponse } from './dto/theater.response';
 import { UpdateTheaterRequest } from './dto/update-theater.request';
 import { TheaterResponseMapper } from './theater-response.mapper';
+import { DEFAULT_THEATER_SORT } from './theaters.constants';
 import { TheatersService } from './theaters.service';
 
 const THEATER_OK = {
@@ -61,7 +62,9 @@ export class AdminTheatersController {
   @ApiOperation({
     summary: 'List theaters',
     description:
-      "Admin only: the Theaters & halls list. Every theater in any status with its address, cover, main phone, today's hours, whether it is open now, and its draft and active halls and their seats (`hallCount`, `seatCount`), ordered by name, optionally filtered by status. Cursor-paginated: pass `nextCursor` back as `cursor`.",
+      "Admin only: the Theaters & halls list. Every theater in any status with its address, cover, main phone, today's hours, whether it is open now, and its draft and active halls and their seats (`hallCount`, `seatCount`), ordered by name, optionally filtered by status. Cursor-paginated: pass `nextCursor` back as `cursor`.\n\n" +
+      PAGE_MODE_DOC +
+      ' Sorts: `createdAt` (default; when the theater was added), `name`, `city`, `status`.',
   })
   @ApiOkResponse({
     type: TheaterListItemResponsePage,
@@ -72,7 +75,7 @@ export class AdminTheatersController {
   async listTheaters(@Query() query: TheaterListQuery): Promise<Page<TheaterListItemResponse>> {
     const page = await this.theaters.list(
       query.status !== undefined ? { status: query.status } : {},
-      toPageRequest(query, 'text'),
+      toListRequest(query, 'text', DEFAULT_THEATER_SORT),
     );
     return { ...page, items: page.items.map((entry) => this.mapper.toListItemResponse(entry)) };
   }

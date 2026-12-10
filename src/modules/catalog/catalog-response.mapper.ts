@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { pageFieldsOf } from '../../common/pagination/numbered-page';
 import { formatCairoIso } from '../../common/time/time';
 import type { ImageResponse } from '../media/dto/image.response';
 import { MediaService } from '../media/media.service';
@@ -107,8 +108,7 @@ export class CatalogResponseMapper {
   adminMoviePage(page: AdminMoviePage): AdminMoviePageResponse {
     return Object.assign(new AdminMoviePageResponse(), {
       items: page.items.map((item) => this.adminMovieListItem(item)),
-      nextCursor: page.nextCursor,
-      total: page.total,
+      ...pageFieldsOf(page),
       statusCounts: {
         draft: page.statusCounts.draft,
         comingSoon: page.statusCounts.coming_soon,

@@ -6,7 +6,7 @@ import type { StaffPrincipal } from '../../common/auth/types';
 import { TransactionRepository } from '../../common/database/transaction.repository';
 import { AppError } from '../../common/errors/app-error';
 import { toPage } from '../../common/pagination/cursor';
-import type { Page, PageRequest } from '../../common/pagination/types';
+import type { ListRequest, Page } from '../../common/pagination/types';
 import { Clock } from '../../common/time/clock';
 import { cinemaDateOf } from '../../common/time/time';
 import { MediaService } from '../media/media.service';
@@ -32,6 +32,7 @@ import type {
   TheaterListFilter,
   TheaterPhone,
   TheaterRow,
+  TheaterSort,
   ZonePrices,
 } from './types';
 
@@ -61,8 +62,14 @@ export class TheatersService {
     private readonly clock: Clock,
   ) {}
 
-  /** `GET /admin/theaters`: by name then id, with today's hours and the open state now. */
-  async list(filter: TheaterListFilter, page: PageRequest): Promise<Page<TheaterListEntry>> {
+  /**
+   * `GET /admin/theaters`: by name then id (or a numbered page in the chosen sort, ADR 0005), with
+   * today's hours and the open state now.
+   */
+  async list(
+    filter: TheaterListFilter,
+    page: ListRequest<TheaterSort>,
+  ): Promise<Page<TheaterListEntry>> {
     const rows = await this.theaters.list(filter, page);
     const total = await this.theaters.count(filter);
     const pageRows = rows.slice(0, page.limit);

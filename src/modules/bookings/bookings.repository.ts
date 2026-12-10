@@ -2,13 +2,16 @@ import { Injectable } from '@nestjs/common';
 import type { Knex } from 'knex';
 import { TransactionContext } from '../../common/database/transaction-context';
 import { AppError } from '../../common/errors/app-error';
-import type { PageRequest } from '../../common/pagination/types';
+import { isPageNumberRequest } from '../../common/pagination/numbered-page';
+import { orderedPage } from '../../common/database/ordered-page';
+import type { ListRequest, PageRequest } from '../../common/pagination/types';
 import type { InstantRange } from '../payments/types';
-import { adminBookingConditions } from './admin-bookings.sql';
+import { adminBookingConditions, adminBookingSortTerms } from './admin-bookings.sql';
 import { bookingStatusPredicate } from './booking-status.sql';
 import { tabPredicate } from './my-bookings.sql';
 import type {
   AdminBookingFilter,
+  AdminBookingSort,
   BookingOwnerColumns,
   BookingRow,
   BookingSeatRow,
@@ -414,18 +417,27 @@ export class BookingsRepository {
   // --- Admin bookings (U14) -----------------------------------------------------------------
 
   /**
-   * One page of the admin bookings list at `now` (PRD A6), `limit + 1` rows, newest first
-   * (`created_at DESC, id DESC`, `idx_bookings_created_at`), joined to the showtime for the
-   * theater and movie filters and the clock-derived status. The cursor's sort key is the
-   * booking's `created_at` as an ISO instant, bound as a `Date`.
+   * One page of the admin bookings list at `now` (PRD A6), joined to the showtime for the theater
+   * and movie filters and the clock-derived status.
+   *
+   * - Cursor mode: `limit + 1` rows, newest first (`created_at DESC, id DESC`,
+   *   `idx_bookings_created_at`). The cursor's sort key is the booking's `created_at` as an ISO
+   *   instant, bound as a `Date`.
+   * - Page mode (ADR 0005): `pageSize` rows at the page's offset, in the sort's order, then id
+   *   (`adminBookingSortTerms()` names each sort's index).
    */
   async pageForAdmin(
     filter: AdminBookingFilter,
     now: Date,
-    page: PageRequest,
+    page: ListRequest<AdminBookingSort>,
   ): Promise<BookingRow[]> {
-    const query = this.adminBookings(filter, now)
-      .select<BookingRow[]>(BOOKING_COLUMNS.map((column) => `b.${column}`))
+    const columns = this.adminBookings(filter, now).select<BookingRow[]>(
+      BOOKING_COLUMNS.map((column) => `b.${column}`),
+    );
+    if (isPageNumberRequest(page)) {
+      return orderedPage(columns, page, adminBookingSortTerms(now), 'b.id');
+    }
+    const query = columns
       .orderBy([
         { column: 'b.created_at', order: 'desc' },
         { column: 'b.id', order: 'desc' },

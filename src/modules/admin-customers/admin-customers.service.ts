@@ -4,13 +4,13 @@ import type { AuditActor } from '../../common/audit/types';
 import { TransactionRepository } from '../../common/database/transaction.repository';
 import { AppError } from '../../common/errors/app-error';
 import { keysetBatches } from '../../common/pagination/keyset-batches';
-import type { Page, PageQueryInput } from '../../common/pagination/types';
+import type { ListQueryInput, Page } from '../../common/pagination/types';
 import { Clock } from '../../common/time/clock';
 import { AdminBookingsService } from '../bookings/admin-bookings.service';
 import { CustomerBookingsService } from '../bookings/customer-bookings.service';
 import { SettlementService } from '../bookings/settlement.service';
 import { CustomerService } from '../customers/customer.service';
-import type { AdminCustomerFilter, Customer } from '../customers/types';
+import type { AdminCustomerFilter, AdminCustomerSort, Customer } from '../customers/types';
 import { PASSWORD_RESET_SENT_ACTION, RECENT_BOOKINGS_LIMIT } from './admin-customers.constants';
 import type {
   AdminCustomerChanges,
@@ -40,11 +40,15 @@ export class AdminCustomersService {
     private readonly clock: Clock,
   ) {}
 
-  /** `GET /admin/customers`: live customers newest first, each with their booking numbers. */
+  /**
+   * `GET /admin/customers`: live customers newest first (or a numbered page in the chosen sort,
+   * ADR 0005), each with their booking numbers. `dateTo` before `dateFrom`: `VALIDATION_FAILED`.
+   */
   async list(
     filter: AdminCustomerFilter,
-    query: PageQueryInput,
+    query: ListQueryInput<AdminCustomerSort>,
   ): Promise<Page<AdminCustomerListItem>> {
+    checkSignUpRange(filter);
     await this.settlement.settleAllDue();
     const page = await this.customers.list(filter, query);
     return { ...page, items: await this.withStats(page.items) };
@@ -59,6 +63,7 @@ export class AdminCustomersService {
     filter: AdminCustomerFilter,
     batchSize: number,
   ): Promise<AsyncIterable<readonly AdminCustomerListItem[]>> {
+    checkSignUpRange(filter);
     await this.settlement.settleAllDue();
     const customers = keysetBatches(
       (request) => this.customers.rowsForAdmin(filter, request),
@@ -144,5 +149,18 @@ export class AdminCustomersService {
       this.clock.now(),
     );
     return customers.map((customer) => ({ customer, stats: stats.get(customer.id)! }));
+  }
+}
+
+/** The sign-up period's dates are inclusive cinema dates; `dateTo` before `dateFrom` is refused. */
+function checkSignUpRange(filter: AdminCustomerFilter): void {
+  if (
+    filter.dateFrom !== undefined &&
+    filter.dateTo !== undefined &&
+    filter.dateFrom > filter.dateTo
+  ) {
+    throw new AppError('VALIDATION_FAILED', undefined, {
+      fields: [{ field: 'dateTo', messages: ['dateTo must be on or after dateFrom'] }],
+    });
   }
 }

@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { AppError } from '../../common/errors/app-error';
 import { toPage } from '../../common/pagination/cursor';
 import { INVALID_CURSOR_MESSAGE } from '../../common/pagination/pagination.constants';
-import type { Page, PageRequest } from '../../common/pagination/types';
+import type { ListRequest, Page } from '../../common/pagination/types';
 import { isIsoInstant } from '../../common/time/time';
 import { MessageLogRepository } from './message-log.repository';
 import type {
@@ -11,6 +11,7 @@ import type {
   MessageLogEntry,
   MessageLogFilter,
   MessageLogRow,
+  MessageLogSort,
 } from './types';
 
 /**
@@ -24,10 +25,14 @@ export class MessageLogService {
   constructor(private readonly messages: MessageLogRepository) {}
 
   /**
-   * One page of the log, newest first, with the same filters for `total`. `from` must be
+   * One page of the log, newest first (or a numbered page in the chosen sort, ADR 0005), with the
+   * same filters for `total`. `from` must be
    * before `to`, else `VALIDATION_FAILED` on `to`.
    */
-  async list(filter: MessageLogFilter, page: PageRequest): Promise<Page<MessageLogEntry>> {
+  async list(
+    filter: MessageLogFilter,
+    page: ListRequest<MessageLogSort>,
+  ): Promise<Page<MessageLogEntry>> {
     if (
       page.after &&
       (typeof page.after.sortKey !== 'string' || !isIsoInstant(page.after.sortKey))

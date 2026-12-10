@@ -1,5 +1,23 @@
+import type { SortTerms } from '../../common/pagination/types';
+import { cinemaDayBounds } from '../../common/time/time';
 import { EGYPT_COUNTRY_CODE, EGYPT_LOCAL_MOBILE_PATTERN } from './customers.constants';
-import type { AdminCustomerFilter, CustomerSearch, CustomerSqlCondition } from './types';
+import type {
+  AdminCustomerFilter,
+  AdminCustomerSort,
+  CustomerSearch,
+  CustomerSqlCondition,
+} from './types';
+
+/**
+ * The `ORDER BY` of each page-mode sort of `GET /admin/customers` (ADR 0005), on live rows, each
+ * then `id` in the same direction: `createdAt` on `idx_customers_created_at`, `name` on
+ * `idx_customers_full_name`, `email` on `uq_customers_email_live`.
+ */
+export const ADMIN_CUSTOMER_SORT_TERMS: SortTerms<AdminCustomerSort> = {
+  createdAt: [{ sql: 'created_at' }],
+  name: [{ sql: 'full_name' }],
+  email: [{ sql: 'email' }],
+};
 
 /**
  * What an admin customer search looks for (PRD A7 "Name, email or phone"): a case-insensitive
@@ -47,6 +65,16 @@ export function customerListConditions(filter: AdminCustomerFilter): CustomerSql
   }
   if (filter.status !== undefined) {
     conditions.push({ sql: 'status = ?', bindings: [filter.status] });
+  }
+  // Sign-up cinema dates (06:00 to 06:00 Cairo time, design §8), idx_customers_created_at.
+  if (filter.dateFrom !== undefined) {
+    conditions.push({
+      sql: 'created_at >= ?',
+      bindings: [cinemaDayBounds(filter.dateFrom).startsAt],
+    });
+  }
+  if (filter.dateTo !== undefined) {
+    conditions.push({ sql: 'created_at < ?', bindings: [cinemaDayBounds(filter.dateTo).endsAt] });
   }
   return conditions;
 }

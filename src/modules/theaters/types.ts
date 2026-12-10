@@ -3,9 +3,18 @@ import type { StaffPrincipal } from '../../common/auth/types';
 import type { Currency, Money } from '../../common/money/types';
 import type { CalendarDate, IsoWeekday } from '../../common/time/types';
 import type { ImageUploadPayload, StoredImage } from '../media/types';
-import type { FACILITIES, HOURS_SOURCES, PHOTO_USAGES, THEATER_STATUSES } from './enums';
+import type {
+  FACILITIES,
+  HOURS_SOURCES,
+  PHOTO_USAGES,
+  THEATER_SORTS,
+  THEATER_STATUSES,
+} from './enums';
 
 export type TheaterStatus = (typeof THEATER_STATUSES)[number];
+
+/** A sort key of the admin Theaters table's page mode (ADR 0005). */
+export type TheaterSort = (typeof THEATER_SORTS)[number];
 
 export type Facility = (typeof FACILITIES)[number];
 

@@ -2,12 +2,15 @@ import { Injectable } from '@nestjs/common';
 import type { Knex } from 'knex';
 import { TransactionContext } from '../../common/database/transaction-context';
 import { AppError } from '../../common/errors/app-error';
-import type { PageRequest } from '../../common/pagination/types';
+import { isPageNumberRequest } from '../../common/pagination/numbered-page';
+import { orderedPage } from '../../common/database/ordered-page';
+import type { ListRequest, PageRequest, SortTerms } from '../../common/pagination/types';
 import { ROLE_GROUP_ROLES } from './catalog.constants';
 import { PUBLIC_MOVIE_STATUSES } from './enums';
 import { containsPattern } from './movie-rules';
 import type {
   AdminMovieListFilter,
+  AdminMovieSort,
   CastCountRow,
   GenreCountRow,
   MovieCountsRow,
@@ -48,6 +51,18 @@ const MOVIE_COLUMNS = [
 ] as const;
 
 const M_COLUMNS = MOVIE_COLUMNS.map((column) => `m.${column}`);
+
+/**
+ * The `ORDER BY` of each page-mode sort of `GET /admin/movies` (ADR 0005), then `m.id` in the same
+ * direction. The table is small (one cinema's catalog); `createdAt` reads
+ * `idx_movies_created_at`, the others sort the filtered rows.
+ */
+const ADMIN_MOVIE_SORT_TERMS: SortTerms<AdminMovieSort> = {
+  createdAt: [{ sql: 'm.created_at' }],
+  title: [{ sql: 'm.title' }],
+  releaseDate: [{ sql: 'm.release_date', nullable: true }],
+  status: [{ sql: 'm.status' }],
+};
 
 /** A title, or a credited person's name, contains the search (served by the trigram indexes). */
 const TITLE_OR_CAST_SQL = `(m.title ILIKE ? OR EXISTS (
@@ -153,10 +168,20 @@ export class MoviesRepository {
 
   // --- Admin list ---------------------------------------------------------------------------
 
-  /** Up to `limit + 1` movies after the cursor, newest first. */
-  async adminList(filter: AdminMovieListFilter, page: PageRequest): Promise<MovieRow[]> {
-    const query = this.adminFiltered(filter)
-      .select<MovieRow[]>(M_COLUMNS)
+  /**
+   * Cursor mode: up to `limit + 1` movies after the cursor, newest first
+   * (`idx_movies_created_at`). Page mode (ADR 0005): `pageSize` movies at the page's offset in the
+   * sort's order, then id (`ADMIN_MOVIE_SORT_TERMS`).
+   */
+  async adminList(
+    filter: AdminMovieListFilter,
+    page: ListRequest<AdminMovieSort>,
+  ): Promise<MovieRow[]> {
+    const columns = this.adminFiltered(filter).select<MovieRow[]>(M_COLUMNS);
+    if (isPageNumberRequest(page)) {
+      return orderedPage(columns, page, ADMIN_MOVIE_SORT_TERMS, 'm.id');
+    }
+    const query = columns
       .orderBy([
         { column: 'm.created_at', order: 'desc' },
         { column: 'm.id', order: 'desc' },

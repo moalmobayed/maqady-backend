@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { pageFieldsOf } from '../../common/pagination/numbered-page';
 import type { Page } from '../../common/pagination/types';
 import { cinemaDateOf, formatCairoIso } from '../../common/time/time';
 import { StaffRefResponse } from '../bookings/dto/admin-payment.response';
@@ -17,8 +18,7 @@ export class ActivityResponseMapper {
   page(page: Page<ActivityEvent>): ActivityEventPageResponse {
     return Object.assign(new ActivityEventPageResponse(), {
       items: page.items.map((event) => this.event(event)),
-      nextCursor: page.nextCursor,
-      total: page.total,
+      ...pageFieldsOf(page),
     });
   }
 

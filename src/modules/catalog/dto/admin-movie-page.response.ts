@@ -1,4 +1,5 @@
 import { ApiProperty, ApiSchema } from '@nestjs/swagger';
+import { decoratePageNumbers } from '../../../common/pagination/dto/page-response.dto';
 import { AdminMovieListItemResponse } from './admin-movie-list-item.response';
 
 /** How many movies have each status, with the list's search applied. */
@@ -67,4 +68,9 @@ export class AdminMoviePageResponse {
     description: 'How many movies match the search in each status (the filter tabs).',
   })
   statusCounts!: StatusCountsResponse;
+
+  page?: number;
+  pageSize?: number;
+  totalPages?: number;
 }
+decoratePageNumbers(AdminMoviePageResponse);

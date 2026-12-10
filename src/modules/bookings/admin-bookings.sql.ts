@@ -1,8 +1,10 @@
 import { cinemaDayBounds } from '../../common/time/time';
-import { bookingStatusPredicate } from './booking-status.sql';
+import type { SortTerms } from '../../common/pagination/types';
+import { bookingStatusPredicate, bookingStatusSql } from './booking-status.sql';
 import { LOCAL_MOBILE_PATTERN, REFERENCE_PATTERN } from './bookings.constants';
 import type {
   AdminBookingFilter,
+  AdminBookingSort,
   AdminBookingSearch,
   AdminSqlCondition,
   StatusAliases,
@@ -97,4 +99,27 @@ export function adminBookingConditions(filter: AdminBookingFilter, now: Date): A
     conditions.push({ sql: 'b.customer_id = ?', bindings: [filter.customerId] });
   }
   return conditions;
+}
+
+/**
+ * The `ORDER BY` of each page-mode sort of `GET /admin/bookings` at `now` (ADR 0005), each then
+ * `b.id` in the same direction:
+ *
+ * - `createdAt`: `idx_bookings_created_at` (created_at, id);
+ * - `startsAt`: the showtime's cinema date then start, the order of
+ *   `idx_showtimes_cinema_date_starts_at` (a cinema date follows from the start, so the two agree);
+ * - `total`: `idx_bookings_total_amount` (total_amount, id);
+ * - `reference`: `uq_bookings_reference`;
+ * - `status`: the status shown now (`bookingStatusSql()`), sorted by name; it depends on `now`, so
+ *   no index serves it.
+ */
+export function adminBookingSortTerms(now: Date): SortTerms<AdminBookingSort> {
+  const status = bookingStatusSql(ADMIN_LIST_ALIASES, now);
+  return {
+    createdAt: [{ sql: 'b.created_at' }],
+    startsAt: [{ sql: 's.cinema_date' }, { sql: 's.starts_at' }],
+    total: [{ sql: 'b.total_amount' }],
+    reference: [{ sql: 'b.reference' }],
+    status: [{ sql: status.sql, bindings: status.bindings }],
+  };
 }

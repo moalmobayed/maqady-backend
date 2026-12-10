@@ -1,10 +1,21 @@
 import { cinemaDayBounds } from '../../common/time/time';
 import { COUNTER_PAYMENT_METHODS, ONLINE_PAYMENT_METHODS } from '../payments/enums';
 import { transactionStatusPredicate } from './transaction-status.sql';
-import type { TransactionFilter, TransactionSqlCondition } from './types';
+import type { SortTerms } from '../../common/pagination/types';
+import type { TransactionFilter, TransactionSort, TransactionSqlCondition } from './types';
 
 /** When a row's money moved, or (still processing or pending) when it was written. */
 export const OCCURRED_AT_SQL = 'COALESCE(p.completed_at, p.created_at)';
+
+/**
+ * The `ORDER BY` of each page-mode sort of `GET /admin/payments` (ADR 0005), each then `p.id` in
+ * the same direction: `occurredAt` on `idx_payments_occurred_at`, `amount` (as stored: a refund by
+ * its size) on `idx_payments_amount`.
+ */
+export const TRANSACTION_SORT_TERMS: SortTerms<TransactionSort> = {
+  occurredAt: [{ sql: OCCURRED_AT_SQL }],
+  amount: [{ sql: 'p.amount' }],
+};
 
 /**
  * The conditions of `GET /admin/payments`, ANDed by the repository, on `payments p` joined to its

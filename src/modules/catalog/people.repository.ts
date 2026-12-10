@@ -2,12 +2,15 @@ import { Injectable } from '@nestjs/common';
 import type { Knex } from 'knex';
 import { TransactionContext } from '../../common/database/transaction-context';
 import { AppError } from '../../common/errors/app-error';
-import type { PageRequest } from '../../common/pagination/types';
+import { isPageNumberRequest } from '../../common/pagination/numbered-page';
+import { orderedPage } from '../../common/database/ordered-page';
+import type { ListRequest, PageRequest, SortTerms } from '../../common/pagination/types';
 import { ROLE_GROUP_ROLES } from './catalog.constants';
 import { PUBLIC_MOVIE_STATUSES } from './enums';
 import { containsPattern } from './movie-rules';
 import type {
   AdminPersonListFilter,
+  AdminPersonSort,
   CreditRole,
   NewPersonRow,
   PersonRoleRow,
@@ -33,6 +36,15 @@ const PERSON_COLUMNS = [
 ] as const;
 
 const P_COLUMNS = PERSON_COLUMNS.map((column) => `p.${column}`);
+
+/**
+ * The `ORDER BY` of each page-mode sort of `GET /admin/people` (ADR 0005), then `p.id` in the same
+ * direction: `name` on `idx_people_full_name`; `createdAt` sorts the filtered rows (a small table).
+ */
+const ADMIN_PERSON_SORT_TERMS: SortTerms<AdminPersonSort> = {
+  name: [{ sql: 'p.full_name' }],
+  createdAt: [{ sql: 'p.created_at' }],
+};
 
 /** `people` and `person_roles` (design §6.2). */
 @Injectable()
@@ -114,7 +126,18 @@ export class PeopleRepository {
   // --- Lists --------------------------------------------------------------------------------
 
   /** Up to `limit + 1` people after the cursor, by name then id. */
-  async adminList(filter: AdminPersonListFilter, page: PageRequest): Promise<PersonRow[]> {
+  /**
+   * Cursor mode: by name then id (`idx_people_full_name`). Page mode (ADR 0005): `pageSize` people
+   * at the page's offset in the sort's order, then id (`ADMIN_PERSON_SORT_TERMS`).
+   */
+  async adminList(
+    filter: AdminPersonListFilter,
+    page: ListRequest<AdminPersonSort>,
+  ): Promise<PersonRow[]> {
+    if (isPageNumberRequest(page)) {
+      const columns = this.filtered(filter).select<PersonRow[]>(P_COLUMNS);
+      return orderedPage(columns, page, ADMIN_PERSON_SORT_TERMS, 'p.id');
+    }
     return this.paged(this.filtered(filter), page);
   }
 

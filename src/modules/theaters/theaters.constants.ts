@@ -83,3 +83,6 @@ export const TEXT_LIMITS = {
  * not selling). A draft is never public.
  */
 export const PUBLISHED_THEATER_STATUSES: readonly TheaterStatus[] = ['active', 'sales_paused'];
+
+/** The admin Theaters table's page-mode sort when none is sent (ADR 0005): newest first. */
+export const DEFAULT_THEATER_SORT = 'createdAt';

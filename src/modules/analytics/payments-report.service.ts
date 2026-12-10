@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { AppError } from '../../common/errors/app-error';
 import { formatMoneyDisplay, money } from '../../common/money/money';
-import { toPage, toPageRequest } from '../../common/pagination/cursor';
+import { toPage } from '../../common/pagination/cursor';
+import { toListRequest } from '../../common/pagination/page-number';
 import { keysetBatches } from '../../common/pagination/keyset-batches';
 import { INVALID_CURSOR_MESSAGE } from '../../common/pagination/pagination.constants';
-import type { Page, PageQueryInput } from '../../common/pagination/types';
+import type { ListQueryInput, Page } from '../../common/pagination/types';
 import { Clock } from '../../common/time/clock';
 import { addDays, cinemaDateOf, cinemaDayBounds } from '../../common/time/time';
 import { SettlementService } from '../bookings/settlement.service';
@@ -12,7 +13,12 @@ import type { StaffRef } from '../bookings/types';
 import { PaymentProvider } from '../payments/payment-provider';
 import type { ChargeResult } from '../payments/types';
 import { StaffService } from '../staff/staff.service';
-import { DEFAULT_PERIOD_DAYS, MAX_PERIOD_DAYS, MISMATCH_LIST_LIMIT } from './analytics.constants';
+import {
+  DEFAULT_PERIOD_DAYS,
+  DEFAULT_TRANSACTION_SORT,
+  MAX_PERIOD_DAYS,
+  MISMATCH_LIST_LIMIT,
+} from './analytics.constants';
 import {
   failedCountsOf,
   reconciliationTotals,
@@ -37,6 +43,7 @@ import type {
   Transaction,
   TransactionFilter,
   TransactionRow,
+  TransactionSort,
 } from './types';
 
 /**
@@ -59,11 +66,15 @@ export class PaymentsReportService {
   ) {}
 
   /**
-   * `GET /admin/payments`: newest `occurredAt` first, cursor-paginated, `total` with the same
-   * filters. One query for the page, one for the total, one for the staff names.
+   * `GET /admin/payments`: newest `occurredAt` first, cursor-paginated, or with `page` a numbered
+   * page in the chosen sort (ADR 0005); `total` with the same filters either way. One query for
+   * the page, one for the total, one for the staff names.
    */
-  async transactions(filter: TransactionFilter, query: PageQueryInput): Promise<Page<Transaction>> {
-    const request = toPageRequest(query, 'instant');
+  async transactions(
+    filter: TransactionFilter,
+    query: ListQueryInput<TransactionSort>,
+  ): Promise<Page<Transaction>> {
+    const request = toListRequest(query, 'instant', DEFAULT_TRANSACTION_SORT);
     if (request.after !== null && request.after.sortKey === null) {
       throw invalid('cursor', INVALID_CURSOR_MESSAGE);
     }

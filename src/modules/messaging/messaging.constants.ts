@@ -85,3 +85,6 @@ export const RESEND_KEY_ERRORS: ReadonlySet<string> = new Set([
 export const RESEND_RETRYABLE_CONFLICTS: ReadonlySet<string> = new Set([
   'concurrent_idempotent_requests',
 ]);
+
+/** The Message log's page-mode sort when none is sent (ADR 0005): newest first. */
+export const DEFAULT_MESSAGE_LOG_SORT = 'createdAt';

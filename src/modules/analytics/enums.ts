@@ -11,6 +11,12 @@ export const TRANSACTION_FAILURE_REASONS = ['declined', 'cancelled'] as const;
 export const PAYMENT_CHANNELS = ['online', 'counter'] as const;
 
 /**
+ * What the Payments table sorts by in page mode (ADR 0005): when the money moved (`occurredAt`),
+ * or the amount moved (a refund by its size).
+ */
+export const TRANSACTION_SORTS = ['occurredAt', 'amount'] as const;
+
+/**
  * The reconciliation's checks (U16): a booking whose charges minus refunds differ from what it
  * should hold, a charge refunded beyond its amount, an online charge whose status the provider
  * disagrees with or does not know, and an online row with no provider reference.

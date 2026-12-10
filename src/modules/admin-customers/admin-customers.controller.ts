@@ -9,6 +9,7 @@ import {
 import { Admin, CurrentPrincipal, Staff } from '../../common/auth/access.decorators';
 import type { StaffPrincipal } from '../../common/auth/types';
 import { NoIdempotencyStorage, Strict } from '../../common/idempotency/idempotency.decorators';
+import { listQueryOf, PAGE_MODE_DOC } from '../../common/pagination/page-number';
 import {
   ApiErrorResponses,
   REQUEST_ID_RESPONSE_HEADER,
@@ -46,7 +47,9 @@ export class AdminCustomersController {
   @ApiOperation({
     summary: 'List customers',
     description:
-      'Staff (box office or admin): the Customers table (PRD A7), newest account first, cursor-paged, with `total` under the same filters. Deleted (anonymised) accounts are never listed. Due slow payments are settled first, so the numbers match the Bookings screen.\n\n- `q` matches part of the name, email or phone, case-insensitively (a local Egyptian mobile such as `01012345678` also finds `+201012345678`).\n- `status` keeps only `active` or only `blocked` customers.\n- Each row carries `stats`: Bookings (paid and not refunded), Spent, No-shows (shows that ended, never scanned) and Last booking.',
+      'Staff (box office or admin): the Customers table (PRD A7), newest account first, cursor-paged, with `total` under the same filters. Deleted (anonymised) accounts are never listed. Due slow payments are settled first, so the numbers match the Bookings screen.\n\n' +
+      PAGE_MODE_DOC +
+      ' Sorts: `createdAt` (default; when the account was created), `name`, `email`.\n\n- `q` matches part of the name, email or phone, case-insensitively (a local Egyptian mobile such as `01012345678` also finds `+201012345678`).\n- `status` keeps only `active` or only `blocked` customers.\n- `dateFrom` / `dateTo`: the cinema dates the account was created on, inclusive (06:00 to 06:00 Cairo time); `dateTo` before `dateFrom` is `VALIDATION_FAILED`.\n- Each row carries `stats`: Bookings (paid and not refunded), Spent, No-shows (shows that ended, never scanned) and Last booking.',
   })
   @ApiOkResponse({
     type: AdminCustomerPageResponse,
@@ -62,8 +65,10 @@ export class AdminCustomersController {
         {
           ...(query.q !== undefined ? { q: query.q } : {}),
           ...(query.status !== undefined ? { status: query.status } : {}),
+          ...(query.dateFrom !== undefined ? { dateFrom: query.dateFrom } : {}),
+          ...(query.dateTo !== undefined ? { dateTo: query.dateTo } : {}),
         },
-        { cursor: query.cursor, limit: query.limit },
+        listQueryOf(query),
       ),
     );
   }

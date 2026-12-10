@@ -52,6 +52,7 @@ import * as m0290_21 from '../../migrations/0290_21_add_theater_facilities_praye
 import * as m0290_22 from '../../migrations/0290_22_add_theaters_postal_code_whatsapp';
 import * as m0290_31 from '../../migrations/0290_31_add_halls_format_and_screen';
 import * as m0300_01 from '../../migrations/0300_01_add_slugs';
+import * as m0310_01 from '../../migrations/0310_01_add_admin_page_sort_indexes';
 
 /**
  * Every migration in `src/migrations/`, in run order. Imported statically so a bundler or file
@@ -112,4 +113,5 @@ export const MIGRATIONS: readonly ListedMigration[] = [
   { name: '0290_22_add_theaters_postal_code_whatsapp', file: m0290_22 },
   { name: '0290_31_add_halls_format_and_screen', file: m0290_31 },
   { name: '0300_01_add_slugs', file: m0300_01 },
+  { name: '0310_01_add_admin_page_sort_indexes', file: m0310_01 },
 ];

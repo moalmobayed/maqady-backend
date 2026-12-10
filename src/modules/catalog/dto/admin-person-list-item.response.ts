@@ -77,4 +77,4 @@ export class AdminPersonListItemResponse {
 }
 
 /** `GET /admin/people`: `{ items, nextCursor, total }`. */
-export const AdminPersonPage = PageResponseOf(AdminPersonListItemResponse);
+export const AdminPersonPage = PageResponseOf(AdminPersonListItemResponse, { pageNumbers: true });

@@ -1,12 +1,20 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, IsOptional } from 'class-validator';
-import { PageQuery } from '../../../common/pagination/dto/page-query.dto';
+import { PageNumberQueryOf } from '../../../common/pagination/dto/page-number-query.dto';
 import { IsIsoInstant } from '../../../common/time/iso-instant.validator';
-import { MESSAGE_CHANNELS, MESSAGE_STATUSES } from '../enums';
+import { MESSAGE_CHANNELS, MESSAGE_LOG_SORTS, MESSAGE_STATUSES } from '../enums';
+import { DEFAULT_MESSAGE_LOG_SORT } from '../messaging.constants';
 import type { MessageChannel, MessageStatus } from '../types';
 
-/** `GET /admin/messages?channel=&status=&from=&to=&cursor=&limit=`. */
-export class MessageLogQuery extends PageQuery {
+/**
+ * `GET /admin/messages?channel=&status=&from=&to=&cursor=&limit=`, or
+ * `&page=&pageSize=&sort=&order=` in page mode (ADR 0005).
+ */
+export class MessageLogQuery extends PageNumberQueryOf(
+  MESSAGE_LOG_SORTS,
+  'MessageLogSort',
+  DEFAULT_MESSAGE_LOG_SORT,
+) {
   @ApiPropertyOptional({
     enum: MESSAGE_CHANNELS,
     enumName: 'MessageChannel',

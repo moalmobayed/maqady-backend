@@ -48,3 +48,6 @@ export const CUSTOMER_SEARCH_MAX_LENGTH = 100;
 
 /** The live-email unique index a concurrent admin email change can still meet (U15). */
 export const LIVE_EMAIL_UNIQUE_INDEX = 'uq_customers_email_live';
+
+/** The admin Customers table's page-mode sort when none is sent (ADR 0005): newest first. */
+export const DEFAULT_ADMIN_CUSTOMER_SORT = 'createdAt';

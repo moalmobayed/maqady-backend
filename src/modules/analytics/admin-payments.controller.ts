@@ -1,6 +1,7 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Admin } from '../../common/auth/access.decorators';
+import { listQueryOf, PAGE_MODE_DOC } from '../../common/pagination/page-number';
 import {
   ApiErrorResponses,
   REQUEST_ID_RESPONSE_HEADER,
@@ -29,7 +30,9 @@ export class AdminPaymentsController {
   @ApiOperation({
     summary: 'List transactions',
     description:
-      "Admins only (a box office token is `FORBIDDEN`): the Payments table (PRD A8), one row per charge or refund, newest first by when the money moved (or, while it has not, when the row was written), cursor-paged with `total` under the same filters. Due slow payments are settled first, so nothing shows a stale `pending`.\n\n- `status` is what the screen shows: a charge is `pending` while processing, `succeeded`, `refunded` once its succeeded refunds reach its amount, or `failed` (`failureReason`: `declined`, or `cancelled` for a closed wallet); a refund is `pending` while a counter refund waits to be paid out, else `succeeded`. `ledgerStatus` is the stored status behind it.\n- A refund's `amount` is negative. A charge carries its refunds so far (`refundedAmount`) and those still waiting at the counter (`pendingRefundAmount`).\n- Filters combine: `kind`, `method`, `channel`, `status`, `theaterId`, `dateFrom` / `dateTo` (cinema dates of `occurredAt`, inclusive; the summary's period gives the same rows its KPIs count).\n- Drawer: open the booking with `GET /admin/bookings/{ref}`; when `actions.markPaidOut`, pay the refund out with `POST /admin/refunds/{id}/payouts`.",
+      'Admins only (a box office token is `FORBIDDEN`): the Payments table (PRD A8), one row per charge or refund, newest first by when the money moved (or, while it has not, when the row was written), cursor-paged with `total` under the same filters. Due slow payments are settled first, so nothing shows a stale `pending`.\n\n' +
+      PAGE_MODE_DOC +
+      " Sorts: `occurredAt` (default), `amount` (as stored: a refund by its size).\n\n- `status` is what the screen shows: a charge is `pending` while processing, `succeeded`, `refunded` once its succeeded refunds reach its amount, or `failed` (`failureReason`: `declined`, or `cancelled` for a closed wallet); a refund is `pending` while a counter refund waits to be paid out, else `succeeded`. `ledgerStatus` is the stored status behind it.\n- A refund's `amount` is negative. A charge carries its refunds so far (`refundedAmount`) and those still waiting at the counter (`pendingRefundAmount`).\n- Filters combine: `kind`, `method`, `channel`, `status`, `theaterId`, `dateFrom` / `dateTo` (cinema dates of `occurredAt`, inclusive; the summary's period gives the same rows its KPIs count).\n- Drawer: open the booking with `GET /admin/bookings/{ref}`; when `actions.markPaidOut`, pay the refund out with `POST /admin/refunds/{id}/payouts`.",
   })
   @ApiOkResponse({
     type: AdminTransactionPageResponse,
@@ -51,7 +54,7 @@ export class AdminPaymentsController {
           dateFrom: query.dateFrom,
           dateTo: query.dateTo,
         },
-        { cursor: query.cursor, limit: query.limit },
+        listQueryOf(query),
       ),
     );
   }

@@ -5,7 +5,7 @@ import { TransactionRepository } from '../../common/database/transaction.reposit
 import { AppError } from '../../common/errors/app-error';
 import { toPage } from '../../common/pagination/cursor';
 import { INVALID_CURSOR_MESSAGE } from '../../common/pagination/pagination.constants';
-import type { Page, PageRequest } from '../../common/pagination/types';
+import type { ListRequest, Page } from '../../common/pagination/types';
 import { Clock } from '../../common/time/clock';
 import { OneTimeTokenService } from '../auth/one-time-token.service';
 import { PasswordService } from '../auth/password.service';
@@ -17,6 +17,7 @@ import type {
   StaffListFilter,
   StaffMember,
   StaffMemberChanges,
+  StaffSort,
   StaffStatus,
   StaffUserRow,
 } from './types';
@@ -69,8 +70,11 @@ export class StaffService {
     return row ? toStaffMember(row) : null;
   }
 
-  /** `GET /admin/staff`: by full name then id, with the same filters for `total`. */
-  async list(filter: StaffListFilter, page: PageRequest): Promise<Page<StaffMember>> {
+  /**
+   * `GET /admin/staff`: by full name then id (or a numbered page in the chosen sort, ADR 0005),
+   * with the same filters for `total`.
+   */
+  async list(filter: StaffListFilter, page: ListRequest<StaffSort>): Promise<Page<StaffMember>> {
     if (page.after && typeof page.after.sortKey !== 'string') {
       throw new AppError('VALIDATION_FAILED', undefined, {
         fields: [{ field: 'cursor', messages: [INVALID_CURSOR_MESSAGE] }],

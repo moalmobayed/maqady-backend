@@ -2,10 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { AuditReadService } from '../../common/audit/audit-read.service';
 import { AppError } from '../../common/errors/app-error';
 import { sumMoney } from '../../common/money/money';
-import { toPage, toPageRequest } from '../../common/pagination/cursor';
+import { toPage } from '../../common/pagination/cursor';
+import { toListRequest } from '../../common/pagination/page-number';
 import { keysetBatches } from '../../common/pagination/keyset-batches';
 import { INVALID_CURSOR_MESSAGE } from '../../common/pagination/pagination.constants';
-import type { Page, PageQueryInput } from '../../common/pagination/types';
+import type { ListQueryInput, Page } from '../../common/pagination/types';
 import { Clock } from '../../common/time/clock';
 import { cinemaDateOf, cinemaDayBounds, subtractFromInstant } from '../../common/time/time';
 import { CustomerService } from '../customers/customer.service';
@@ -13,7 +14,11 @@ import type { Customer } from '../customers/types';
 import { PaymentsService } from '../payments/payments.service';
 import { hasTicket } from './booking-assembly';
 import { BookingViews } from './booking-views.service';
-import { ACTIVITY_LOG_LIMIT, REFUNDED_CARD_DAYS } from './bookings.constants';
+import {
+  ACTIVITY_LOG_LIMIT,
+  DEFAULT_ADMIN_BOOKING_SORT,
+  REFUNDED_CARD_DAYS,
+} from './bookings.constants';
 import { BookingsRepository } from './bookings.repository';
 import { refundableCharges } from './refund-allocation';
 import { SettlementService } from './settlement.service';
@@ -22,6 +27,7 @@ import type {
   AdminBookingDetail,
   AdminBookingFilter,
   AdminBookingListItem,
+  AdminBookingSort,
   AdminBookingSummary,
   AdminCustomerCard,
   BookingContact,
@@ -53,12 +59,15 @@ export class AdminBookingsService {
     private readonly clock: Clock,
   ) {}
 
-  /** `GET /admin/bookings`: newest first, cursor-paginated, `total` with the same filters. */
+  /**
+   * `GET /admin/bookings`: newest first, cursor-paginated, or with `page` a numbered page in the
+   * chosen sort (ADR 0005); `total` with the same filters either way.
+   */
   async list(
     filter: AdminBookingFilter,
-    query: PageQueryInput,
+    query: ListQueryInput<AdminBookingSort>,
   ): Promise<Page<AdminBookingListItem>> {
-    const request = toPageRequest(query, 'instant');
+    const request = toListRequest(query, 'instant', DEFAULT_ADMIN_BOOKING_SORT);
     if (request.after !== null && request.after.sortKey === null) {
       throw new AppError('VALIDATION_FAILED', undefined, {
         fields: [{ field: 'cursor', messages: [INVALID_CURSOR_MESSAGE] }],

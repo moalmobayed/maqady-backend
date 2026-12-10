@@ -21,11 +21,12 @@ import {
 import { Admin, CurrentPrincipal } from '../../common/auth/access.decorators';
 import type { StaffPrincipal } from '../../common/auth/types';
 import { Strict } from '../../common/idempotency/idempotency.decorators';
-import { toPageRequest } from '../../common/pagination/cursor';
+import { PAGE_MODE_DOC, toListRequest } from '../../common/pagination/page-number';
 import {
   ApiErrorResponses,
   REQUEST_ID_RESPONSE_HEADER,
 } from '../../common/swagger/error-responses';
+import { DEFAULT_ADMIN_MOVIE_SORT } from './catalog.constants';
 import { CatalogResponseMapper } from './catalog-response.mapper';
 import { CreditsService } from './credits.service';
 import { AdminMovieListQuery } from './dto/admin-movie-list.query';
@@ -54,7 +55,7 @@ export class AdminMoviesController {
   @Admin()
   @ApiOperation({
     summary: 'List movies',
-    description: `${ADMIN_ONLY} The Movies screen: every movie, newest first, with its poster, genres, status, carousel position and media and credit counts.\n\n- \`q\` matches a title or the name of anyone credited on the movie, case-insensitively.\n- \`status\` filters the list; \`statusCounts\` gives the count of every status for the same \`q\`, for the filter tabs.\n- Cursor-paginated: pass \`nextCursor\` back as \`cursor\`.`,
+    description: `${ADMIN_ONLY} The Movies screen: every movie, newest first, with its poster, genres, status, carousel position and media and credit counts.\n\n- \`q\` matches a title or the name of anyone credited on the movie, case-insensitively.\n- \`status\` filters the list; \`statusCounts\` gives the count of every status for the same \`q\`, for the filter tabs.\n- Cursor-paginated: pass \`nextCursor\` back as \`cursor\`.\n\n${PAGE_MODE_DOC} Sorts: \`createdAt\` (default; when the movie was added), \`title\`, \`releaseDate\` (movies without one last), \`status\` (the stored status: \`archived\`, \`coming_soon\`, \`draft\`, \`now_showing\`).`,
   })
   @ApiOkResponse({
     type: AdminMoviePageResponse,
@@ -68,7 +69,7 @@ export class AdminMoviesController {
         ...(query.q !== undefined ? { q: query.q } : {}),
         ...(query.status !== undefined ? { status: query.status } : {}),
       },
-      toPageRequest(query, 'instant'),
+      toListRequest(query, 'instant', DEFAULT_ADMIN_MOVIE_SORT),
     );
     return this.mapper.adminMoviePage(page);
   }

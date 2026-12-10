@@ -1,6 +1,7 @@
 import { Controller, Get, Header, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Admin } from '../../common/auth/access.decorators';
+import { listQueryOf, PAGE_MODE_DOC } from '../../common/pagination/page-number';
 import {
   ApiErrorResponses,
   REQUEST_ID_RESPONSE_HEADER,
@@ -26,7 +27,9 @@ export class ActivityController {
   @ApiOperation({
     summary: 'The Activity log',
     description:
-      'Admins only (a box office token is `FORBIDDEN`): who did what across the dashboard (PRD "Activity log"), every recorded event, newest first, cursor-paged with `total` under the same filters. Never cached (`Cache-Control: private, no-store`).\n\n- Each event: time (`occurredAt`, `cinemaDate`), who (`actor`: a staff member by name, a customer by id only, or the system), what (`action`, `changedFields`, `metadata`) and which item (`entity`; `booking.reference` for booking and payment events).\n- No personal data: events record the names of changed fields, never their values, and their metadata holds no name, email or phone. Every staff change, booking event and CSV export is here (`export.downloaded`).\n- Filters combine: `staffUserId` (a staff member\'s actions), `actorKind`, `entityType` (with `entityId` for one item), `action`, `dateFrom` / `dateTo` (cinema dates, inclusive).\n- `entityId` without `entityType`, `dateTo` before `dateFrom`, or a malformed filter or cursor: `VALIDATION_FAILED`.',
+      'Admins only (a box office token is `FORBIDDEN`): who did what across the dashboard (PRD "Activity log"), every recorded event, newest first, cursor-paged with `total` under the same filters. Never cached (`Cache-Control: private, no-store`).\n\n' +
+      PAGE_MODE_DOC +
+      " Sorts: `occurredAt` (default).\n\n- Each event: time (`occurredAt`, `cinemaDate`), who (`actor`: a staff member by name, a customer by id only, or the system), what (`action`, `changedFields`, `metadata`) and which item (`entity`; `booking.reference` for booking and payment events).\n- No personal data: events record the names of changed fields, never their values, and their metadata holds no name, email or phone. Every staff change, booking event and CSV export is here (`export.downloaded`).\n- Filters combine: `staffUserId` (a staff member's actions), `actorKind`, `entityType` (with `entityId` for one item), `action`, `dateFrom` / `dateTo` (cinema dates, inclusive).\n- `entityId` without `entityType`, `dateTo` before `dateFrom`, or a malformed filter or cursor: `VALIDATION_FAILED`.",
   })
   @ApiOkResponse({
     type: ActivityEventPageResponse,
@@ -46,7 +49,7 @@ export class ActivityController {
           dateFrom: query.dateFrom,
           dateTo: query.dateTo,
         },
-        { cursor: query.cursor, limit: query.limit },
+        listQueryOf(query),
       ),
     );
   }

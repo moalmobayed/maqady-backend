@@ -20,6 +20,7 @@ import type { ShowtimeStatus, ShowtimeView } from '../showtimes/types';
 import type { StaffMember } from '../staff/types';
 import type { TheaterStatus, ZonePrices } from '../theaters/types';
 import type {
+  ADMIN_BOOKING_SORTS,
   AUTOMATIC_REFUND_REASONS,
   BOOKING_CHANNELS,
   BOOKING_DISPLAY_STATUSES,
@@ -48,6 +49,9 @@ export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 export type BookingDisplayStatus = (typeof BOOKING_DISPLAY_STATUSES)[number];
 
 export type BookingChannel = (typeof BOOKING_CHANNELS)[number];
+
+/** A sort key of the admin Bookings table's page mode (ADR 0005). */
+export type AdminBookingSort = (typeof ADMIN_BOOKING_SORTS)[number];
 
 export type HoldOwner = (typeof HOLD_OWNERS)[number];
 

@@ -133,3 +133,6 @@ export const PAYOUT_ACTION = 'payment.paid_out';
 
 /** How many of the latest check-ins the Scan tickets screen's Recent scans shows. */
 export const GATE_RECENT_CHECK_INS = 20;
+
+/** The admin Bookings table's page-mode sort when none is sent (ADR 0005): newest first. */
+export const DEFAULT_ADMIN_BOOKING_SORT = 'createdAt';

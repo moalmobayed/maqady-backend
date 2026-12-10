@@ -1,6 +1,10 @@
 import type { ActorKind, AuditMetadataValue } from '../../common/audit/types';
 import type { CalendarDate } from '../../common/time/types';
 import type { StaffRef } from '../bookings/types';
+import type { ACTIVITY_SORTS } from './enums';
+
+/** A sort key of the Activity log's page mode (ADR 0005). */
+export type ActivitySort = (typeof ACTIVITY_SORTS)[number];
 
 /** `GET /admin/activity` filters (PRD "filterable by staff member, item type and date"), ANDed. */
 export interface ActivityFilter {

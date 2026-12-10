@@ -175,7 +175,9 @@ the previous one compiles.
   defaults on critical columns; composite index order = equality then range. **No N+1** —
   batch reads with `whereIn`; never one query per row inside a loop. Knex is reached only
   through the one shared Knex provider, and only repositories inject it.
-- **Pagination.** Cursor-based, on every list endpoint.
+- **Pagination.** Cursor-based, on every list endpoint, except the admin table lists, which also
+  offer page paging (`page`, `pageSize`, `sort`, `order`, with a total) by recorded exception —
+  [ADR 0005](docs/adr/0005-page-paging-for-admin-lists.md).
 - **Idempotency.** Postgres-backed idempotency interceptor on all writes
   ([ADR 0003](docs/adr/0003-idempotency-in-postgres.md)): the key is stored in the same
   transaction as the write it protects. `strict:true` on any write whose duplicate submission

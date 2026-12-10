@@ -1,13 +1,23 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, IsOptional, IsString, Length } from 'class-validator';
-import { PageQuery } from '../../../common/pagination/dto/page-query.dto';
-import { MAX_SEARCH_LENGTH, MIN_SEARCH_LENGTH } from '../catalog.constants';
-import { ROLE_GROUPS } from '../enums';
+import { PageNumberQueryOf } from '../../../common/pagination/dto/page-number-query.dto';
+import {
+  DEFAULT_ADMIN_PERSON_SORT,
+  MAX_SEARCH_LENGTH,
+  MIN_SEARCH_LENGTH,
+} from '../catalog.constants';
+import { ADMIN_PERSON_SORTS, ROLE_GROUPS } from '../enums';
 import type { RoleGroup } from '../types';
 import { Trim } from './catalog.validators';
 
-/** `GET /admin/people?q=&roleGroup=&cursor=&limit=`. */
-export class AdminPersonListQuery extends PageQuery {
+/**
+ * `GET /admin/people?q=&roleGroup=&cursor=&limit=`, or `&page=&pageSize=&sort=&order=` (ADR 0005).
+ */
+export class AdminPersonListQuery extends PageNumberQueryOf(
+  ADMIN_PERSON_SORTS,
+  'AdminPersonSort',
+  DEFAULT_ADMIN_PERSON_SORT,
+) {
   @ApiPropertyOptional({
     type: String,
     minLength: MIN_SEARCH_LENGTH,

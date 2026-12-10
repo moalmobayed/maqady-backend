@@ -21,7 +21,7 @@ import {
 import { Admin, CurrentPrincipal } from '../../common/auth/access.decorators';
 import type { StaffPrincipal } from '../../common/auth/types';
 import { Strict } from '../../common/idempotency/idempotency.decorators';
-import { toPageRequest } from '../../common/pagination/cursor';
+import { PAGE_MODE_DOC, toListRequest } from '../../common/pagination/page-number';
 import type { Page } from '../../common/pagination/types';
 import {
   ApiErrorResponses,
@@ -29,6 +29,7 @@ import {
 } from '../../common/swagger/error-responses';
 import { ImageUpload, UploadedImage } from '../media/image-upload.decorators';
 import type { ImageUploadPayload, UploadOutcome } from '../media/types';
+import { DEFAULT_ADMIN_PERSON_SORT } from './catalog.constants';
 import { CatalogResponseMapper } from './catalog-response.mapper';
 import { CreditsService } from './credits.service';
 import { AdminPersonListQuery } from './dto/admin-person-list.query';
@@ -58,7 +59,7 @@ export class AdminPeopleController {
   @Admin()
   @ApiOperation({
     summary: 'List people',
-    description: `${ADMIN_ONLY} The People screen: actors and crew by name, with photo, roles, birth year and place, credit count and up to two movies they are known for.\n\n- \`q\` matches part of the name, case-insensitively.\n- \`roleGroup\`: Actors (actor, voice), Directors, Writers or Crew (producer, cinematographer, composer), by a role set on the person or one they are credited in.\n- Cursor-paginated: pass \`nextCursor\` back as \`cursor\`.`,
+    description: `${ADMIN_ONLY} The People screen: actors and crew by name, with photo, roles, birth year and place, credit count and up to two movies they are known for.\n\n- \`q\` matches part of the name, case-insensitively.\n- \`roleGroup\`: Actors (actor, voice), Directors, Writers or Crew (producer, cinematographer, composer), by a role set on the person or one they are credited in.\n- Cursor-paginated: pass \`nextCursor\` back as \`cursor\`.\n\n${PAGE_MODE_DOC} Sorts: \`createdAt\` (default; when the person was added), \`name\`.`,
   })
   @ApiOkResponse({
     type: AdminPersonPage,
@@ -74,7 +75,7 @@ export class AdminPeopleController {
         ...(query.q !== undefined ? { q: query.q } : {}),
         ...(query.roleGroup !== undefined ? { roleGroup: query.roleGroup } : {}),
       },
-      toPageRequest(query, 'text'),
+      toListRequest(query, 'text', DEFAULT_ADMIN_PERSON_SORT),
     );
     return { ...page, items: page.items.map((item) => this.mapper.adminPersonListItem(item)) };
   }

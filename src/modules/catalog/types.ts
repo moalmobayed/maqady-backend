@@ -1,7 +1,10 @@
 import type { Money } from '../../common/money/types';
 import type { CalendarDate } from '../../common/time/types';
 import type { StoredImage } from '../media/types';
+import type { PageNumbers } from '../../common/pagination/types';
 import type {
+  ADMIN_MOVIE_SORTS,
+  ADMIN_PERSON_SORTS,
   AGE_RATINGS,
   CREDIT_ROLES,
   FEATURE_BLOCKERS,
@@ -18,6 +21,12 @@ export type PublicMovieStatus = (typeof PUBLIC_MOVIE_STATUSES)[number];
 export type AgeRating = (typeof AGE_RATINGS)[number];
 export type CreditRole = (typeof CREDIT_ROLES)[number];
 export type RoleGroup = (typeof ROLE_GROUPS)[number];
+
+/** A sort key of the admin Movies table's page mode (ADR 0005). */
+export type AdminMovieSort = (typeof ADMIN_MOVIE_SORTS)[number];
+
+/** A sort key of the admin People table's page mode (ADR 0005). */
+export type AdminPersonSort = (typeof ADMIN_PERSON_SORTS)[number];
 export type VideoKind = (typeof VIDEO_KINDS)[number];
 export type MoviePhotoKind = (typeof MOVIE_PHOTO_KINDS)[number];
 export type PublishRequirement = (typeof PUBLISH_REQUIREMENTS)[number];
@@ -470,8 +479,8 @@ export interface AdminMovieListFilter {
 /** How many movies have each status, with the list's search applied. */
 export type StatusCounts = Readonly<Record<MovieStatus, number>>;
 
-/** A page of the admin movie list with its status counts. */
-export interface AdminMoviePage {
+/** A page of the admin movie list with its status counts; in page mode its numbers too. */
+export interface AdminMoviePage extends Partial<PageNumbers> {
   readonly items: readonly AdminMovieListItem[];
   readonly nextCursor: string | null;
   readonly total: number;

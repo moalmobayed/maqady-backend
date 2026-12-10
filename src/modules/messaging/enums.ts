@@ -15,3 +15,6 @@ export const DRAIN_MODES = ['batch', 'flush'] as const;
 
 /** What a sender reports for one message. */
 export const SEND_OUTCOME_KINDS = ['sent', 'throttled', 'retry', 'rejected'] as const;
+
+/** What the Message log sorts by in page mode (ADR 0005): when the message was queued. */
+export const MESSAGE_LOG_SORTS = ['createdAt'] as const;

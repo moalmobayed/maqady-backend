@@ -43,3 +43,6 @@ export const MAX_ALERT_READ_KEYS = 200;
 
 /** An alert key: lowercase letters, digits, `:` and `-` (`chk_staff_alert_reads_alert_key`). */
 export const ALERT_KEY_PATTERN = /^[a-z0-9:-]{1,200}$/;
+
+/** The Payments table's page-mode sort when none is sent (ADR 0005): newest first. */
+export const DEFAULT_TRANSACTION_SORT = 'occurredAt';

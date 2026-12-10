@@ -286,4 +286,6 @@ export class AdminTransactionResponse {
 }
 
 /** `{ items, nextCursor, total }` of transactions. */
-export const AdminTransactionPageResponse = PageResponseOf(AdminTransactionResponse);
+export const AdminTransactionPageResponse = PageResponseOf(AdminTransactionResponse, {
+  pageNumbers: true,
+});

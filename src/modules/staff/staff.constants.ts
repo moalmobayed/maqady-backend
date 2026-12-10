@@ -37,3 +37,6 @@ export const STAFF_ROLE_LABELS: Readonly<Record<StaffRole, string>> = {
   admin: 'Admin',
   box_office: 'Box office',
 };
+
+/** The admin Staff table's page-mode sort when none is sent (ADR 0005): newest first. */
+export const DEFAULT_STAFF_SORT = 'createdAt';

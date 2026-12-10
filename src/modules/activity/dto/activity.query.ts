@@ -9,8 +9,10 @@ import {
 } from '../../../common/audit/audit.constants';
 import { ACTOR_KINDS } from '../../../common/audit/enums';
 import type { ActorKind } from '../../../common/audit/types';
-import { PageQuery } from '../../../common/pagination/dto/page-query.dto';
+import { PageNumberQueryOf } from '../../../common/pagination/dto/page-number-query.dto';
 import { IsCinemaDate } from '../../showtimes/dto/showtime.validators';
+import { DEFAULT_ACTIVITY_SORT } from '../activity.constants';
+import { ACTIVITY_SORTS } from '../enums';
 
 /** The item types the dashboard records today, for the filter's description. */
 const KNOWN_ENTITY_TYPES =
@@ -18,10 +20,15 @@ const KNOWN_ENTITY_TYPES =
 
 /**
  * `GET /admin/activity?staffUserId=&actorKind=&entityType=&entityId=&action=&dateFrom=&dateTo=&cursor=&limit=`
- * (PRD "Activity log": "filterable by staff member, item type and date"). Every filter is
- * optional and they combine (AND).
+ * (PRD "Activity log": "filterable by staff member, item type and date"), or
+ * `&page=&pageSize=&sort=&order=` in page mode (ADR 0005). Every filter is optional and they
+ * combine (AND).
  */
-export class ActivityQuery extends PageQuery {
+export class ActivityQuery extends PageNumberQueryOf(
+  ACTIVITY_SORTS,
+  'ActivitySort',
+  DEFAULT_ACTIVITY_SORT,
+) {
   @ApiPropertyOptional({
     type: 'integer',
     nullable: false,

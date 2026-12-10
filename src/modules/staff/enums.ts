@@ -17,3 +17,16 @@ export const SETTABLE_STAFF_STATUSES = ['active', 'deactivated'] as const;
  * invited member active, a reset replaces an active member's password (design §10.5).
  */
 export const PASSWORD_SETUP_PURPOSES = ['staff_invite', 'staff_password_reset'] as const;
+
+/**
+ * What the admin Staff table sorts by in page mode (ADR 0005): when the member was added, the
+ * name, the email, the role, the status, the last sign-in (never signed in last).
+ */
+export const STAFF_SORTS = [
+  'createdAt',
+  'name',
+  'email',
+  'role',
+  'status',
+  'lastSignInAt',
+] as const;

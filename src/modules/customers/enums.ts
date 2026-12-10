@@ -8,3 +8,9 @@
  * Anonymisation is not a status: it sets `deleted_at` (U15).
  */
 export const CUSTOMER_STATUSES = ['active', 'blocked'] as const;
+
+/**
+ * What the admin Customers table sorts by in page mode (ADR 0005): when the account was created,
+ * the name, the email.
+ */
+export const ADMIN_CUSTOMER_SORTS = ['createdAt', 'name', 'email'] as const;

@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import type { Knex } from 'knex';
 import { TransactionContext } from '../../common/database/transaction-context';
-import type { PageRequest } from '../../common/pagination/types';
+import { isPageNumberRequest } from '../../common/pagination/numbered-page';
+import { orderedPage } from '../../common/database/ordered-page';
+import type { ListRequest } from '../../common/pagination/types';
 import type { InstantRange } from '../payments/types';
-import { OCCURRED_AT_SQL, transactionConditions } from './transactions.sql';
+import { OCCURRED_AT_SQL, TRANSACTION_SORT_TERMS, transactionConditions } from './transactions.sql';
 import type {
   BalanceMismatchRow,
   OnlineCheckRow,
@@ -11,6 +13,7 @@ import type {
   PeriodAggregateRow,
   TransactionFilter,
   TransactionRow,
+  TransactionSort,
 } from './types';
 
 const TRANSACTION_COLUMNS = [
@@ -59,20 +62,26 @@ export class PaymentsReportRepository {
   constructor(private readonly db: TransactionContext) {}
 
   /**
-   * Up to `limit + 1` transactions after the cursor, newest `occurredAt` first, then id
-   * (`idx_payments_occurred_at`).
+   * Cursor mode: up to `limit + 1` transactions after the cursor, newest `occurredAt` first, then
+   * id (`idx_payments_occurred_at`). Page mode (ADR 0005): `pageSize` rows at the page's offset in
+   * the sort's order, then id (`TRANSACTION_SORT_TERMS` names each sort's index).
    */
-  async page(filter: TransactionFilter, page: PageRequest): Promise<TransactionRow[]> {
-    const query = this.transactions(filter)
+  async page(
+    filter: TransactionFilter,
+    page: ListRequest<TransactionSort>,
+  ): Promise<TransactionRow[]> {
+    const columns = this.transactions(filter)
       .select<TransactionRow[]>([
         ...TRANSACTION_COLUMNS,
         this.db.executor().raw(`${OCCURRED_AT_SQL} AS occurred_at`),
         this.db.executor().raw('rf.refunded AS refunded_amount'),
         this.db.executor().raw('rf.pending AS pending_refund_amount'),
       ])
-      .joinRaw(REFUND_SUMS_JOIN)
-      .orderByRaw(`${OCCURRED_AT_SQL} DESC, p.id DESC`)
-      .limit(page.limit + 1);
+      .joinRaw(REFUND_SUMS_JOIN);
+    if (isPageNumberRequest(page)) {
+      return orderedPage(columns, page, TRANSACTION_SORT_TERMS, 'p.id');
+    }
+    const query = columns.orderByRaw(`${OCCURRED_AT_SQL} DESC, p.id DESC`).limit(page.limit + 1);
     if (page.after) {
       query.andWhereRaw(`(${OCCURRED_AT_SQL}, p.id) < (?, ?)`, [
         new Date(String(page.after.sortKey)),

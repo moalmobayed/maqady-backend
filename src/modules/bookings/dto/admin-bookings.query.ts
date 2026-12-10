@@ -11,19 +11,28 @@ import {
   MinLength,
   NotContains,
 } from 'class-validator';
-import { PageQuery } from '../../../common/pagination/dto/page-query.dto';
+import { PageNumberQueryOf } from '../../../common/pagination/dto/page-number-query.dto';
 import { PAYMENT_METHODS } from '../../payments/enums';
 import type { PaymentMethod } from '../../payments/types';
 import { IsCinemaDate } from '../../showtimes/dto/showtime.validators';
-import { SEARCH_MAX_LENGTH, SEARCH_MIN_LENGTH } from '../bookings.constants';
-import { BOOKING_CHANNELS, BOOKING_DISPLAY_STATUSES } from '../enums';
+import {
+  DEFAULT_ADMIN_BOOKING_SORT,
+  SEARCH_MAX_LENGTH,
+  SEARCH_MIN_LENGTH,
+} from '../bookings.constants';
+import { ADMIN_BOOKING_SORTS, BOOKING_CHANNELS, BOOKING_DISPLAY_STATUSES } from '../enums';
 import type { BookingChannel, BookingDisplayStatus } from '../types';
 
 /**
  * `GET /admin/bookings?q=&theaterId=&movieId=&status=&channel=&method=&dateFrom=&dateTo=&customerId=&cursor=&limit=`
- * (PRD A6 search and filters). Every filter is optional and they combine (AND).
+ * (PRD A6 search and filters), or `&page=&pageSize=&sort=&order=` in page mode (ADR 0005). Every
+ * filter is optional and they combine (AND).
  */
-export class AdminBookingsQuery extends PageQuery {
+export class AdminBookingsQuery extends PageNumberQueryOf(
+  ADMIN_BOOKING_SORTS,
+  'AdminBookingSort',
+  DEFAULT_ADMIN_BOOKING_SORT,
+) {
   @ApiPropertyOptional({
     type: String,
     nullable: false,

@@ -28,3 +28,9 @@ export const PHOTO_USAGES = ['cover', 'gallery'] as const;
 
 /** Where a cinema date's hours come from: a special date, the weekly hours, or nowhere. */
 export const HOURS_SOURCES = ['special', 'weekly', 'none'] as const;
+
+/**
+ * What the admin Theaters table sorts by in page mode (ADR 0005): when the theater was added, its
+ * name, its city, its status.
+ */
+export const THEATER_SORTS = ['createdAt', 'name', 'city', 'status'] as const;

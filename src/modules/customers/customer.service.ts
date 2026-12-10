@@ -3,9 +3,10 @@ import { AuditService } from '../../common/audit/audit.service';
 import type { AuditActor } from '../../common/audit/types';
 import { TransactionRepository } from '../../common/database/transaction.repository';
 import { AppError } from '../../common/errors/app-error';
-import { toPage, toPageRequest } from '../../common/pagination/cursor';
+import { toPage } from '../../common/pagination/cursor';
+import { toListRequest } from '../../common/pagination/page-number';
 import { INVALID_CURSOR_MESSAGE } from '../../common/pagination/pagination.constants';
-import type { Page, PageQueryInput, PageRequest } from '../../common/pagination/types';
+import type { ListQueryInput, Page, PageRequest } from '../../common/pagination/types';
 import { Clock } from '../../common/time/clock';
 import { ONE_TIME_TOKEN_LIFETIME_SECONDS } from '../auth/auth.constants';
 import { OneTimeTokenService } from '../auth/one-time-token.service';
@@ -13,9 +14,11 @@ import { SessionService } from '../auth/session.service';
 import { MessagingService } from '../messaging/messaging.service';
 import { toCustomer } from './customer.mapper';
 import { CustomersRepository } from './customers.repository';
+import { DEFAULT_ADMIN_CUSTOMER_SORT } from './customers.constants';
 import { customerPasswordResetTemplate } from './templates/customer-password-reset.template';
 import type {
   AdminCustomerFilter,
+  AdminCustomerSort,
   Customer,
   CustomerDetailsChanges,
   CustomerDetailsUpdate,
@@ -89,11 +92,15 @@ export class CustomerService {
   }
 
   /**
-   * `GET /admin/customers` (U15): live customers, newest account first, cursor-paginated, with
-   * `total` under the same filters. Anonymised customers are never listed.
+   * `GET /admin/customers` (U15): live customers, newest account first, cursor-paginated, or with
+   * `page` a numbered page in the chosen sort (ADR 0005); `total` under the same filters either
+   * way. Anonymised customers are never listed.
    */
-  async list(filter: AdminCustomerFilter, query: PageQueryInput): Promise<Page<Customer>> {
-    const request = toPageRequest(query, 'instant');
+  async list(
+    filter: AdminCustomerFilter,
+    query: ListQueryInput<AdminCustomerSort>,
+  ): Promise<Page<Customer>> {
+    const request = toListRequest(query, 'instant', DEFAULT_ADMIN_CUSTOMER_SORT);
     if (request.after !== null && request.after.sortKey === null) {
       throw new AppError('VALIDATION_FAILED', undefined, {
         fields: [{ field: 'cursor', messages: [INVALID_CURSOR_MESSAGE] }],
