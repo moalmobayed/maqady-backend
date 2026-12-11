@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { waitUntil } from '@vercel/functions';
 import type { AppConfig } from '../../../../src/common/config/types';
 import type { DataEncryptionService } from '../../../../src/common/crypto/data-encryption.service';
 import { AppError } from '../../../../src/common/errors/app-error';
@@ -8,6 +9,8 @@ import { OutboxDrainService } from '../../../../src/modules/messaging/outbox-dra
 import type { ClaimedMessage, SendOutcome } from '../../../../src/modules/messaging/types';
 import { TestClock } from '../../../support/clock';
 import { oneTimeLinkTemplate, smsNoticeTemplate } from '../../../support/messaging/test-templates';
+
+jest.mock('@vercel/functions', () => ({ waitUntil: jest.fn() }));
 
 const NOW = new Date('2026-10-20T10:00:00Z');
 const TOKEN = 'drain-unit-token-abcdef';
@@ -266,6 +269,38 @@ describe('OutboxDrainService.drain', () => {
 describe('OutboxDrainService.requestDrain', () => {
   beforeEach(() => {
     jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+  });
+
+  it('asks the serverless host to stay alive until the drain started after a response ends', async () => {
+    const waitUntilMock = jest.mocked(waitUntil);
+    waitUntilMock.mockClear();
+    const { service } = setup();
+    let release!: () => void;
+    jest
+      .spyOn(service, 'drain')
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            release = () => resolve({ claimed: 0, sent: 0, retried: 0, throttled: 0, failed: 0 });
+          }),
+      )
+      .mockResolvedValue({ claimed: 0, sent: 0, retried: 0, throttled: 0, failed: 0 });
+
+    service.requestDrain('batch');
+    expect(waitUntilMock).toHaveBeenCalledTimes(1);
+    const kept = waitUntilMock.mock.calls[0]![0];
+    let settled = false;
+    void kept.then(() => (settled = true));
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(settled).toBe(false);
+
+    service.requestDrain('flush');
+    expect(waitUntilMock).toHaveBeenCalledTimes(2);
+
+    release();
+    await service.whenIdle();
+    await kept;
+    expect(settled).toBe(true);
   });
 
   it('runs one drain at a time and coalesces requests into one more run, in the stronger mode', async () => {

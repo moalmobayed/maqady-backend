@@ -1,5 +1,6 @@
 import { type BeforeApplicationShutdown, Inject, Injectable, Logger } from '@nestjs/common';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { waitUntil } from '@vercel/functions';
 import { APP_CONFIG } from '../../common/config/config.constants';
 import type { AppConfig } from '../../common/config/types';
 import { DataEncryptionService } from '../../common/crypto/data-encryption.service';
@@ -63,9 +64,13 @@ export class OutboxDrainService implements BeforeApplicationShutdown {
   requestDrain(mode: DrainMode): void {
     if (this.running) {
       this.pending = this.pending === 'flush' || mode === 'flush' ? 'flush' : 'batch';
-      return;
+    } else {
+      this.running = this.runLoop(mode);
     }
-    this.running = this.runLoop(mode);
+    // A drain runs after the response. On Vercel the function may be frozen once the response
+    // is sent, cutting a send off mid-way (an SMTP timeout, then a claimed row waiting out its
+    // lease); waitUntil keeps it alive until the drain ends. Elsewhere it does nothing.
+    waitUntil(this.whenIdle());
   }
 
   /** Resolves once no drain is running or waiting to run. */
