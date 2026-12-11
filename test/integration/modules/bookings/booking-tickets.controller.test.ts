@@ -4,10 +4,18 @@ import type { Response } from 'supertest';
 import { QrCodeService } from '../../../../src/modules/bookings/qr-code.service';
 import { EmailSender } from '../../../../src/modules/messaging/senders/email-sender';
 import { formatCairoDisplay } from '../../../../src/common/time/time';
-import { customerHold, pay, pdfRectangleCount, pdfTextRuns, VISA } from '../../../support/checkout';
+import {
+  customerHold,
+  pay,
+  pdfPaintedPaths,
+  pdfRectangleCount,
+  pdfTextRuns,
+  VISA,
+} from '../../../support/checkout';
 import { CheckoutProbeModule } from '../../../support/checkout-probe.module';
 import { TestClock } from '../../../support/clock';
 import { registerCustomer, signInCustomer } from '../../../support/customer-auth';
+import { uploadPoster } from '../../../support/discovery';
 import { bookableShowtime, expectHold, seatMapClient } from '../../../support/holds';
 import { RecordingEmailSender, waitFor } from '../../../support/messaging/recording-email-sender';
 import { readMessages } from '../../../support/messaging/messages';
@@ -268,15 +276,20 @@ describe('Tickets (integration)', () => {
       const pdf = response.body as Buffer;
       expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-');
       const text = pdfTextRuns(pdf).join('\n');
+      const [date, time] = formatCairoDisplay(showtime.startsAt).split(', ');
       for (const expected of [
+        'MAQADY',
+        'E-TICKET',
         showtime.movieTitle,
         theater.name,
         theater.address,
         hallName,
-        formatCairoDisplay(showtime.startsAt),
-        'Seats C4 (Middle), C5 (Middle)',
-        'Admits 2',
-        `Booking ${reference}`,
+        date!,
+        time!,
+        'C4, C5 (Middle)',
+        '2 people',
+        reference,
+        'SCREEN',
       ]) {
         expect(text).toContain(expected);
       }
@@ -286,6 +299,42 @@ describe('Tickets (integration)', () => {
         for (let column = 0; column < modules.size; column += 1) dark += modules.get(row, column);
       }
       expect(pdfRectangleCount(pdf)).toBe(dark);
+      // The hall's seat map: the two booked seats filled orange, every other seat outlined.
+      const seatCount = (await testApp
+        .knex('halls')
+        .select('row_count', 'seats_per_row')
+        .where({ id: showtime.hallId })
+        .first()) as {
+        row_count: number;
+        seats_per_row: number;
+      };
+      const gaps = await testApp
+        .knex('hall_seat_marks')
+        .where({ hall_id: showtime.hallId, kind: 'no_seat' })
+        .count<{ count: string }[]>('* as count');
+      const seats = seatCount.row_count * seatCount.seats_per_row - Number(gaps[0]!.count);
+      const paths = pdfPaintedPaths(pdf);
+      expect(paths.filter((path) => path.fill === '#f2601e' && path.subpaths === 2)).toHaveLength(
+        1,
+      );
+      expect(
+        paths.filter((path) => path.paint === 'S' && path.subpaths === seats - 2),
+      ).toHaveLength(1);
+      // The movie has no poster: the ticket has no image.
+      expect(pdf.toString('latin1')).not.toContain('/Subtype /Image');
+    });
+
+    it("prints the movie's poster beside the title once the movie has one", async () => {
+      await uploadPoster(testApp, admin, showtime.movieId);
+      const { customer, reference } = await paidHold(['C7']);
+
+      const response = await download(reference, 'ticket.pdf', customer.authorization);
+
+      expect(response.status).toBe(200);
+      const pdf = response.body as Buffer;
+      expect(pdf.toString('latin1')).toContain('/Subtype /Image');
+      expect(pdf.toString('latin1')).toContain('/Filter /DCTDecode');
+      expect(pdfTextRuns(pdf)).toContain(showtime.movieTitle);
     });
 
     it('builds the calendar file with the showtime in UTC and the theater address', async () => {

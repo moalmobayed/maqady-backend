@@ -344,3 +344,21 @@ export interface PaidOnlineFixture {
   /** The customer's `Bearer` token. */
   readonly authorization: string;
 }
+
+/** One page of an uncompressed pdfkit file: its content stream and its fonts by resource name. */
+export interface PdfPage {
+  readonly content: string;
+  readonly fonts: Map<string, string>;
+}
+
+/** One painted path of a PDF page, as `pdfPaintedPaths()` reads it. */
+export interface PdfPaintedPath {
+  /** `f` (fill), `S` (stroke), `B` (both)... */
+  readonly paint: string;
+  /** The fill and stroke colours in force when it was painted, `#rrggbb`. */
+  readonly fill: string;
+  readonly stroke: string;
+  /** Closed subpaths (`h`) and rectangles (`re`) it holds. */
+  readonly subpaths: number;
+  readonly rectangles: number;
+}

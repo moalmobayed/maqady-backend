@@ -17,6 +17,9 @@ export abstract class StorageAdapter {
   /** Every file under `prefix` (`''` for everything), however deep. */
   abstract list(prefix: string): Promise<readonly StorageListEntry[]>;
 
+  /** The bytes of one stored file; a missing file is a bug, answered `INTERNAL`. */
+  abstract read(path: string): Promise<Buffer>;
+
   /** The public URL the browser loads the file from. Makes no request. */
   abstract publicUrl(path: string): string;
 }

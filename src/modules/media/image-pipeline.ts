@@ -4,7 +4,12 @@ import { AppError } from '../../common/errors/app-error';
 import { DETECTED_IMAGE_TYPES } from './enums';
 import { planCrop } from './image-shape';
 import { detectImageType } from './image-type';
-import { KIND_RULES, MAX_INPUT_PIXELS, WEBP_OPTIONS } from './media.constants';
+import {
+  KIND_RULES,
+  MAX_INPUT_PIXELS,
+  PRINTABLE_JPEG_QUALITY,
+  WEBP_OPTIONS,
+} from './media.constants';
 import type { CropRegion, ImageKind, ProcessedImage, ProcessedVariant, VariantSpec } from './types';
 
 /**
@@ -36,6 +41,26 @@ export class ImagePipeline {
     // The next job waits for this one, whether it succeeds or fails.
     this.queue = job.catch(() => undefined);
     return job;
+  }
+
+  /**
+   * A JPEG copy of a stored variant, at most `maxWidth` pixels wide (never upscaled), for a
+   * document that cannot show WebP (the PDF ticket: pdfkit draws only JPEG and PNG). A stored
+   * file is small and already checked, so this skips the upload queue. Bytes sharp can't decode
+   * are a bug: `INTERNAL`.
+   */
+  async toPrintableJpeg(stored: Buffer, maxWidth: number): Promise<Buffer> {
+    try {
+      return await sharp(stored, { limitInputPixels: MAX_INPUT_PIXELS })
+        .resize({ width: maxWidth, withoutEnlargement: true })
+        .flatten({ background: '#ffffff' })
+        .jpeg({ quality: PRINTABLE_JPEG_QUALITY })
+        .toBuffer();
+    } catch (error) {
+      throw new AppError('INTERNAL', 'A stored image could not be decoded.', null, {
+        cause: error,
+      });
+    }
   }
 
   private async run(buffer: Buffer, kind: ImageKind): Promise<ProcessedImage> {

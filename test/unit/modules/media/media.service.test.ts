@@ -80,7 +80,7 @@ function rowFor(row: NewImageRow, id = 41): ImageRow {
 }
 
 describe('MediaService', () => {
-  let pipeline: jest.Mocked<Pick<ImagePipeline, 'process'>>;
+  let pipeline: jest.Mocked<Pick<ImagePipeline, 'process' | 'toPrintableJpeg'>>;
   let storage: jest.Mocked<StorageAdapter>;
   let images: jest.Mocked<Pick<ImagesRepository, 'insert' | 'findByIds' | 'deleteByIds'>>;
   let idempotency: jest.Mocked<Pick<IdempotencyService, 'claim' | 'complete'>>;
@@ -91,7 +91,10 @@ describe('MediaService', () => {
 
   beforeEach(() => {
     calls = [];
-    pipeline = { process: jest.fn().mockResolvedValue(PROCESSED) };
+    pipeline = {
+      process: jest.fn().mockResolvedValue(PROCESSED),
+      toPrintableJpeg: jest.fn().mockResolvedValue(Buffer.from('jpeg')),
+    };
     storage = {
       put: jest.fn().mockImplementation(({ path }: { path: string }) => {
         calls.push(`put ${path.split('/')[2]}`);
@@ -99,6 +102,7 @@ describe('MediaService', () => {
       }),
       remove: jest.fn().mockResolvedValue(undefined),
       list: jest.fn(),
+      read: jest.fn().mockResolvedValue(Buffer.from('webp')),
       publicUrl: jest.fn((path: string) => `https://cdn.example/${path}`),
     };
     images = {
@@ -133,6 +137,29 @@ describe('MediaService', () => {
   });
 
   const uploadedPaths = (): string[] => storage.put.mock.calls.map(([object]) => object.path);
+
+  describe('printableImage', () => {
+    it("reads the image's medium variant and returns it as a JPEG at most 300 pixels wide", async () => {
+      const image: StoredImage = {
+        id: 5,
+        kind: 'poster',
+        storagePrefix: 'poster/0f1e2d3c-4b5a-4968-8776-655443322110',
+        variants: {
+          small: { path: 'poster/p/small.webp', width: 200, height: 300, bytes: 1 },
+          medium: { path: 'poster/p/medium.webp', width: 400, height: 600, bytes: 2 },
+          large: { path: 'poster/p/large.webp', width: 800, height: 1200, bytes: 3 },
+        },
+        sourceWidth: 800,
+        sourceHeight: 1200,
+        createdByStaffId: 7,
+        createdAt: NOW,
+      };
+
+      expect((await service.printableImage(image)).toString()).toBe('jpeg');
+      expect(storage.read).toHaveBeenCalledWith('poster/p/medium.webp');
+      expect(pipeline.toPrintableJpeg).toHaveBeenCalledWith(Buffer.from('webp'), 300);
+    });
+  });
 
   describe('upload', () => {
     it('processes, stores three variants under one new prefix, then inserts and links the row', async () => {

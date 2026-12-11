@@ -11,7 +11,11 @@ import { IMAGE_VARIANT_NAMES } from './enums';
 import { ImagePipeline } from './image-pipeline';
 import { uploadOutcome } from './image-upload.context';
 import { ImagesRepository } from './images.repository';
-import { MAX_UPLOAD_TRANSACTION_ATTEMPTS } from './media.constants';
+import {
+  MAX_UPLOAD_TRANSACTION_ATTEMPTS,
+  PRINTABLE_IMAGE_MAX_WIDTH,
+  PRINTABLE_IMAGE_VARIANT,
+} from './media.constants';
 import { StorageAdapter } from './storage/storage.adapter';
 import type {
   ImageRow,
@@ -31,6 +35,7 @@ import type {
  *   then one short transaction for the `images` row, the owner's link and the idempotency key.
  * - `findByIds()` and `toImageResponse()` build the `Image` of every response that shows one.
  * - `delete()` and `deleteMany()` remove rows now and their files once the caller commits.
+ * - `printableImage()` gives a JPEG copy for a document (the PDF ticket's poster, U11).
  */
 @Injectable()
 export class MediaService {
@@ -120,6 +125,16 @@ export class MediaService {
         };
       }),
     };
+  }
+
+  /**
+   * A JPEG copy of the image for print (pdfkit draws no WebP): its medium variant read from
+   * storage, at most 300 pixels wide. Storage failures (`STORAGE_UNAVAILABLE` after 3 s) and an
+   * unreadable file (`INTERNAL`) are thrown; the caller decides whether to go on without it.
+   */
+  async printableImage(image: StoredImage): Promise<Buffer> {
+    const stored = await this.storage.read(image.variants[PRINTABLE_IMAGE_VARIANT].path);
+    return this.pipeline.toPrintableJpeg(stored, PRINTABLE_IMAGE_MAX_WIDTH);
   }
 
   /** Stores every variant; a failure part-way removes those already stored. */

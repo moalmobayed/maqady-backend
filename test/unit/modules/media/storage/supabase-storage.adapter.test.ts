@@ -187,6 +187,42 @@ describe('SupabaseStorageAdapter', () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
+  describe('read', () => {
+    it('downloads /object/<bucket>/<path> with the key and a short timeout, as bytes', async () => {
+      const bytes = Buffer.from([0x52, 0x49, 0x46, 0x46, 0x00, 0xff]);
+      const spy = mockFetch(new Response(bytes, { status: 200 }));
+      const timeout = jest.spyOn(AbortSignal, 'timeout');
+
+      const body = await adapter.read(PATH);
+
+      expect(body).toEqual(bytes);
+      const request = call(spy);
+      expect(request.url).toBe(`https://abcd.supabase.co/storage/v1/object/media/${PATH}`);
+      expect(request.method).toBe('GET');
+      expect(request.headers).toEqual({
+        Authorization: `Bearer ${SERVICE_KEY}`,
+        apikey: SERVICE_KEY,
+      });
+      expect(timeout).toHaveBeenCalledWith(3000);
+      timeout.mockRestore();
+    });
+
+    it('answers a missing file as a bug and an outage as unavailable, without the key', async () => {
+      mockFetch(json({ error: 'not_found' }, 404), json({}, 503));
+      const missing = await failure(adapter.read(PATH));
+      const down = await failure(adapter.read(PATH));
+      expect([missing.code, down.code]).toEqual(['INTERNAL', 'STORAGE_UNAVAILABLE']);
+      expect((missing.cause as Error).message).toBe('Supabase Storage read answered 404');
+      expectNoKey(missing);
+    });
+
+    it('refuses a malformed path without calling Supabase', async () => {
+      const spy = mockFetch();
+      expect((await failure(adapter.read('../secrets/key.webp'))).code).toBe('INTERNAL');
+      expect(spy).not.toHaveBeenCalled();
+    });
+  });
+
   describe('errors', () => {
     const timeout = Object.assign(new Error('The operation was aborted due to timeout'), {
       name: 'TimeoutError',

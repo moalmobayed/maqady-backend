@@ -34,6 +34,18 @@ describe('LocalStorageAdapter', () => {
     await rm(directory, { recursive: true, force: true });
   });
 
+  it('reads a stored file back, and answers a missing one as a bug', async () => {
+    await adapter.put({
+      path: `${PREFIX}/medium.webp`,
+      body: Buffer.from('medium bytes'),
+      contentType: 'image/webp',
+    });
+
+    expect((await adapter.read(`${PREFIX}/medium.webp`)).toString('utf8')).toBe('medium bytes');
+    expect((await failure(adapter.read(`${PREFIX}/large.webp`))).code).toBe('INTERNAL');
+    expect((await failure(adapter.read('../outside.webp'))).code).toBe('INTERNAL');
+  });
+
   it('stores, lists and removes files, tidying the emptied folders', async () => {
     await adapter.put({
       path: `${PREFIX}/small.webp`,

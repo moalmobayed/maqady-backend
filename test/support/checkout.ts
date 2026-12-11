@@ -7,6 +7,8 @@ import type {
   CustomerHoldFixture,
   CustomerHoldOptions,
   PaymentBody,
+  PdfPage,
+  PdfPaintedPath,
   StoredPayment,
   TestApp,
 } from './types';
@@ -101,29 +103,139 @@ export async function readPayments(knex: Knex, bookingId?: number): Promise<Stor
   return bookingId === undefined ? query : query.where({ booking_id: bookingId });
 }
 
+/** The objects of an uncompressed pdfkit file, by number, as latin1 text. */
+function pdfObjects(pdf: Buffer): Map<number, string> {
+  const objects = new Map<number, string>();
+  for (const match of pdf.toString('latin1').matchAll(/(?:^|\n)(\d+) 0 obj\n([\s\S]*?)\nendobj/g)) {
+    objects.set(Number(match[1]), match[2]!);
+  }
+  return objects;
+}
+
+/** The body of a stream object. */
+function streamOf(object: string | undefined): string {
+  const match = /\nstream\n([\s\S]*)\nendstream/.exec(object ?? '');
+  return match ? match[1]! : '';
+}
+
+/** The pages' content streams, in page order, with each page's font names → font objects. */
+function pdfPages(pdf: Buffer): PdfPage[] {
+  const objects = pdfObjects(pdf);
+  const pages: PdfPage[] = [];
+  for (const object of objects.values()) {
+    if (!/\/Type \/Page\n/.test(object)) continue;
+    const contents = /\/Contents (\d+) 0 R/.exec(object);
+    const resources = /\/Resources (\d+) 0 R/.exec(object);
+    const fontBlock = /\/Font <<([^>]*)>>/.exec(objects.get(Number(resources?.[1])) ?? '');
+    const fonts = new Map<string, string>();
+    for (const font of (fontBlock?.[1] ?? '').matchAll(/\/(\S+) (\d+) 0 R/g)) {
+      fonts.set(font[1]!, objects.get(Number(font[2])) ?? '');
+    }
+    pages.push({ content: streamOf(objects.get(Number(contents?.[1]))), fonts });
+  }
+  return pages;
+}
+
+/**
+ * How a font's codes read as text: an embedded font's `ToUnicode` map (two-byte codes, as
+ * pdfkit writes them in one `bfrange` array per 256 glyphs), else WinAnsi bytes (a built-in
+ * font such as Helvetica).
+ */
+function fontDecoder(font: string, objects: Map<number, string>): (hex: string) => string {
+  const toUnicode = /\/ToUnicode (\d+) 0 R/.exec(font);
+  if (!toUnicode) return (hex) => Buffer.from(hex, 'hex').toString('latin1');
+  const map = new Map<number, string>();
+  const cmap = streamOf(objects.get(Number(toUnicode[1])));
+  for (const range of cmap.matchAll(/<([0-9a-fA-F]+)>\s*<[0-9a-fA-F]+>\s*\[([^\]]*)\]/g)) {
+    let code = parseInt(range[1]!, 16);
+    for (const value of range[2]!.matchAll(/<([0-9a-fA-F]*)>/g)) {
+      map.set(code, Buffer.from(value[1]!, 'hex').swap16().toString('utf16le'));
+      code += 1;
+    }
+  }
+  return (hex) => {
+    let text = '';
+    for (let at = 0; at + 4 <= hex.length; at += 4) {
+      text += map.get(parseInt(hex.slice(at, at + 4), 16)) ?? '\ufffd';
+    }
+    return text;
+  };
+}
+
 /**
  * The text runs of an uncompressed pdfkit file, one per line it drew: each `[<hex> n <hex>] TJ`
- * (or `<hex> Tj`) decoded from WinAnsi, the kerning numbers left out. Enough to assert what a
- * ticket says without a PDF-parsing dependency.
+ * (or `<hex> Tj`) of the pages' content, decoded through the font in use (an embedded font's
+ * `ToUnicode` map, or WinAnsi for a built-in one), the kerning numbers left out. Enough to
+ * assert what a ticket says without a PDF-parsing dependency.
  */
 export function pdfTextRuns(pdf: Buffer): string[] {
-  const content = pdf.toString('latin1');
+  const objects = pdfObjects(pdf);
   const runs: string[] = [];
-  for (const match of content.matchAll(
-    /\[((?:<[0-9a-fA-F]*>|\s|-?[0-9.]+)*)\]\s*TJ|<([0-9a-fA-F]*)>\s*Tj/g,
-  )) {
-    const hexes =
-      match[1] !== undefined
-        ? [...match[1].matchAll(/<([0-9a-fA-F]*)>/g)].map((m) => m[1]!)
-        : [match[2]!];
-    runs.push(Buffer.from(hexes.join(''), 'hex').toString('latin1'));
+  for (const page of pdfPages(pdf)) {
+    const decoders = new Map(
+      [...page.fonts].map(([name, font]) => [name, fontDecoder(font, objects)] as const),
+    );
+    let decode = (hex: string) => Buffer.from(hex, 'hex').toString('latin1');
+    for (const match of page.content.matchAll(
+      /\/(\S+) [0-9.]+ Tf|\[((?:<[0-9a-fA-F]*>|\s|-?[0-9.]+)*)\]\s*TJ|<([0-9a-fA-F]*)>\s*Tj/g,
+    )) {
+      if (match[1] !== undefined) {
+        decode = decoders.get(match[1]) ?? decode;
+        continue;
+      }
+      const hexes =
+        match[2] !== undefined
+          ? [...match[2].matchAll(/<([0-9a-fA-F]*)>/g)].map((m) => m[1]!)
+          : [match[3]!];
+      runs.push(hexes.map(decode).join(''));
+    }
   }
   return runs;
 }
 
-/** How many rectangles (`re` operators) the PDF's content draws. */
+/** How many rectangles (`re` operators) the pages' content draws. */
 export function pdfRectangleCount(pdf: Buffer): number {
-  return [
-    ...pdf.toString('latin1').matchAll(/(?:^|\s)-?[0-9.]+ -?[0-9.]+ -?[0-9.]+ -?[0-9.]+ re(?=\s)/g),
-  ].length;
+  return pdfPages(pdf).reduce(
+    (count, page) =>
+      count +
+      [...page.content.matchAll(/(?:^|\s)-?[0-9.]+ -?[0-9.]+ -?[0-9.]+ -?[0-9.]+ re(?=\s)/g)]
+        .length,
+    0,
+  );
+}
+
+/**
+ * Every path the pages paint, in order, with the colours in force when it was painted (pdfkit
+ * sets a path's colour after building it, just before the paint operator).
+ */
+export function pdfPaintedPaths(pdf: Buffer): PdfPaintedPath[] {
+  const paths: PdfPaintedPath[] = [];
+  const hex = (values: string[]) =>
+    `#${values
+      .map((v) =>
+        Math.round(Number(v) * 255)
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('')}`;
+  for (const page of pdfPages(pdf)) {
+    let fill = '#000000';
+    let stroke = '#000000';
+    let subpaths = 0;
+    let rectangles = 0;
+    for (const line of page.content.split('\n')) {
+      const parts = line.trim().split(/\s+/);
+      const operator = parts[parts.length - 1];
+      if (operator === 'scn' && parts.length === 4) fill = hex(parts.slice(0, 3));
+      else if (operator === 'SCN' && parts.length === 4) stroke = hex(parts.slice(0, 3));
+      else if (operator === 'h') subpaths += 1;
+      else if (operator === 're') rectangles += 1;
+      else if (['f', 'f*', 'S', 'B', 'B*', 'n'].includes(operator ?? '')) {
+        paths.push({ paint: operator!, fill, stroke, subpaths, rectangles });
+        subpaths = 0;
+        rectangles = 0;
+      }
+    }
+  }
+  return paths;
 }

@@ -4,6 +4,7 @@ import {
   STORAGE_CACHE_CONTROL,
   STORAGE_DELETE_BATCH,
   STORAGE_LIST_PAGE,
+  STORAGE_READ_TIMEOUT_MS,
   STORAGE_TIMEOUT_MS,
 } from '../media.constants';
 import type { StorageListEntry, StorageObject, SupabaseListItem } from '../types';
@@ -14,9 +15,10 @@ import { assertStoragePath, encodeStoragePath } from './storage-path';
  * Supabase Storage through its REST API (design §4, §9), with the service role key, which only
  * the server holds. The bucket is public-read, so the browser loads files from public URLs.
  *
- * Failures: no answer (network error, 15 s timeout), `429` or `5xx` → `STORAGE_UNAVAILABLE`, which
- * a retry may fix; any other refusal (`4xx`) means our key, bucket or request is wrong →
- * `INTERNAL`. Neither the key nor the response body ever reaches an error or a log.
+ * Failures: no answer (network error, 15 s timeout, 3 s for a read), `429` or `5xx` →
+ * `STORAGE_UNAVAILABLE`, which a retry may fix; any other refusal (`4xx`, a missing file
+ * included) means our key, bucket or request is wrong → `INTERNAL`. Neither the key nor the
+ * response body ever reaches an error or a log.
  */
 export class SupabaseStorageAdapter extends StorageAdapter {
   private readonly storageUrl: string;
@@ -69,6 +71,16 @@ export class SupabaseStorageAdapter extends StorageAdapter {
     return entries.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   }
 
+  async read(path: string): Promise<Buffer> {
+    assertStoragePath(path);
+    return this.send(
+      'read',
+      `object/${this.bucket()}/${encodeStoragePath(path)}`,
+      { method: 'GET' },
+      STORAGE_READ_TIMEOUT_MS,
+    );
+  }
+
   publicUrl(path: string): string {
     assertStoragePath(path);
     return `${this.storageUrl}/object/public/${this.bucket()}/${encodeStoragePath(path)}`;
@@ -99,24 +111,34 @@ export class SupabaseStorageAdapter extends StorageAdapter {
     return encodeURIComponent(this.config.bucket);
   }
 
-  /**
-   * Sends one request and returns its body as text. A successful body is always read to the end:
-   * an unread one keeps its connection out of the pool until garbage collection.
-   */
+  /** Sends one request and returns its body as text (see `send()`). */
   private async request(operation: string, path: string, init: RequestInit): Promise<string> {
+    return (await this.send(operation, path, init, STORAGE_TIMEOUT_MS)).toString('utf8');
+  }
+
+  /**
+   * Sends one request and returns its body. A successful body is always read to the end: an
+   * unread one keeps its connection out of the pool until garbage collection.
+   */
+  private async send(
+    operation: string,
+    path: string,
+    init: RequestInit,
+    timeoutMs: number,
+  ): Promise<Buffer> {
     let status: number;
     try {
       const response = await fetch(`${this.storageUrl}/${path}`, {
         ...init,
         headers: {
-          ...(init.headers as Record<string, string>),
+          ...(init.headers as Record<string, string> | undefined),
           Authorization: `Bearer ${this.config.serviceRoleKey}`,
           apikey: this.config.serviceRoleKey,
         },
-        signal: AbortSignal.timeout(STORAGE_TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
       });
       // The timeout covers the body too, so a body cut off part-way is a missing answer.
-      if (response.ok) return await response.text();
+      if (response.ok) return Buffer.from(await response.arrayBuffer());
       status = response.status;
       // The body may echo the request; only the status is kept.
       await response.body?.cancel();

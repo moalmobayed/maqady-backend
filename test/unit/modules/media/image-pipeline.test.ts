@@ -158,6 +158,34 @@ describe('ImagePipeline (real sharp)', () => {
     });
   });
 
+  describe('printable copies', () => {
+    it('turns a stored WebP into a JPEG no wider than asked, never upscaled', async () => {
+      const [, medium] = (await pipeline.process(await jpeg(800, 1200, '#ff0000'), 'poster'))
+        .variants;
+
+      const printable = await pipeline.toPrintableJpeg(medium!.data, 300);
+      const small = await pipeline.toPrintableJpeg(medium!.data, 1000);
+
+      const metadata = await sharp(printable).metadata();
+      expect([metadata.format, metadata.width, metadata.height]).toEqual(['jpeg', 300, 450]);
+      expect((await sharp(small).metadata()).width).toBe(400);
+      expect(
+        dominant(
+          await sharp(printable)
+            .extract({ left: 150, top: 200, width: 1, height: 1 })
+            .raw()
+            .toBuffer()
+            .then((raw) => [...raw]),
+        ),
+      ).toBe('red');
+    });
+
+    it('answers bytes that are not an image as a bug', async () => {
+      const error = await refusal(pipeline.toPrintableJpeg(textFile(), 300));
+      expect(error.code).toBe('INTERNAL');
+    });
+  });
+
   describe('one job at a time', () => {
     it('runs concurrent uploads one after the other, in arrival order, even after a failure', async () => {
       const queued = new ImagePipeline();

@@ -1,4 +1,4 @@
-import { mkdir, readdir, rm, rmdir, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, rmdir, stat, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { AppError } from '../../../common/errors/app-error';
 import type { LocalStorageConfig } from '../../../common/config/types';
@@ -55,6 +55,15 @@ export class LocalStorageAdapter extends StorageAdapter {
       });
     }
     return entries.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  }
+
+  async read(path: string): Promise<Buffer> {
+    const file = this.fileOf(path);
+    try {
+      return await readFile(file);
+    } catch (error) {
+      throw new AppError('INTERNAL', 'An image file could not be read.', null, { cause: error });
+    }
   }
 
   publicUrl(path: string): string {

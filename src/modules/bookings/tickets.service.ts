@@ -1,9 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { AppError } from '../../common/errors/app-error';
 import { formatMoneyDisplay, money } from '../../common/money/money';
 import { Clock } from '../../common/time/clock';
 import { formatCairoDisplay } from '../../common/time/time';
 import { CatalogReadService } from '../catalog/catalog-read.service';
+import { HallReadService } from '../halls/hall-read.service';
+import { MediaService } from '../media/media.service';
 import { MessagingService } from '../messaging/messaging.service';
 import type { QueueMessageInput } from '../messaging/types';
 import { ShowtimeReadService } from '../showtimes/showtime-read.service';
@@ -16,9 +18,11 @@ import { bookingTicketsSmsTemplate } from './templates/booking-tickets-sms.templ
 import { bookingTicketsTemplate } from './templates/booking-tickets.template';
 import { ticketCalendar } from './ticket-calendar';
 import { renderTicketPdf } from './ticket-pdf';
+import { ticketSeatMap } from './ticket-seat-map';
 import type {
   BookingRow,
   BookingTicketsParams,
+  PrintableTicket,
   QueueTicketsOptions,
   TicketAccess,
   TicketDetails,
@@ -32,15 +36,20 @@ import type {
  * (U14).
  *
  * Every batch costs a fixed number of queries whatever its size: the bookings, their seats, their
- * showtimes, theaters and movies, then one insert per template.
+ * showtimes, theaters and movies, then one insert per template. The PDF ticket also reads its
+ * hall's layout (three queries) and, at the same time, the movie's poster from storage.
  */
 @Injectable()
 export class TicketsService {
+  private readonly logger = new Logger(TicketsService.name);
+
   constructor(
     private readonly bookings: BookingsRepository,
     private readonly showtimes: ShowtimeReadService,
     private readonly theaters: TheaterReadService,
     private readonly catalog: CatalogReadService,
+    private readonly halls: HallReadService,
+    private readonly media: MediaService,
     private readonly messaging: MessagingService,
     private readonly qrCodes: QrCodeService,
     private readonly clock: Clock,
@@ -67,13 +76,17 @@ export class TicketsService {
     await this.messaging.queueMany(inputs);
   }
 
-  /** The PDF ticket: the owner's (or staff's) confirmed or completed booking, else an error. */
+  /**
+   * The PDF ticket: the owner's (or staff's) confirmed or completed booking, else an error. It
+   * shows the movie's poster and the hall's seat map with the booked seats; a poster that cannot
+   * be read leaves the ticket without it (`posterOf()`), never without a ticket.
+   */
   async ticketPdf(reference: string, access: TicketAccess): Promise<TicketFile> {
     const ticket = await this.ticketOf(reference, access);
     return {
       filename: `maqady-ticket-${ticket.reference}.pdf`,
       contentType: 'application/pdf',
-      body: await renderTicketPdf(ticket, this.clock.now()),
+      body: await renderTicketPdf(await this.printable(ticket), this.clock.now()),
     };
   }
 
@@ -116,6 +129,38 @@ export class TicketsService {
     return details;
   }
 
+  /** The ticket with its poster and seat map: the layout query and the poster read overlap. */
+  private async printable(ticket: TicketDetails): Promise<PrintableTicket> {
+    const [layouts, posterImage] = await Promise.all([
+      this.halls.findLayouts([ticket.hallId]),
+      this.posterOf(ticket),
+    ]);
+    const layout = layouts.get(ticket.hallId);
+    const booked = ticket.seats.map((seat) => seat.label);
+    return { ...ticket, posterImage, seatMap: layout ? ticketSeatMap(layout, booked) : null };
+  }
+
+  /**
+   * The poster as a printable JPEG, or null: when the movie has none, and when it cannot be read
+   * or converted in time (a warning with the booking and image ids and the error code only).
+   */
+  private async posterOf(ticket: TicketDetails): Promise<Buffer | null> {
+    if (!ticket.poster) return null;
+    try {
+      return await this.media.printableImage(ticket.poster);
+    } catch (error) {
+      this.logger.warn(
+        {
+          bookingId: ticket.bookingId,
+          imageId: ticket.poster.id,
+          code: error instanceof AppError ? error.code : 'UNKNOWN',
+        },
+        'The PDF ticket was printed without its poster.',
+      );
+      return null;
+    }
+  }
+
   /** The ticket details of these bookings with a QR version, in their order. */
   private async detailsOf(rows: readonly BookingRow[]): Promise<TicketDetails[]> {
     if (rows.length === 0) return [];
@@ -142,10 +187,12 @@ export class TicketsService {
         contactPhone: row.contact_phone,
         movieTitle: movie.title,
         ageRating: movie.ageRating,
+        poster: movie.poster,
         theaterName: theater.name,
         theaterAddress: theater.address,
         theaterDistrict: theater.district,
         theaterCity: theater.city,
+        hallId: view.hallId,
         hallName: view.hallName,
         startsAt: view.startsAt,
         endsAt: view.endsAt,

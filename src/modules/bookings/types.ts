@@ -4,7 +4,7 @@ import type { Page } from '../../common/pagination/types';
 import type { CalendarDate } from '../../common/time/types';
 import type { AgeRating, MovieStatus } from '../catalog/types';
 import type { Customer, CustomerStatus } from '../customers/types';
-import type { HallLayout, HallSeat, HallStatus, Zone } from '../halls/types';
+import type { HallLayout, HallSeat, HallStatus, LayoutGrid, Zone } from '../halls/types';
 import type { StoredImage } from '../media/types';
 import type {
   CounterPaymentMethod,
@@ -41,6 +41,7 @@ import type {
   SCAN_VIA,
   STAFF_TICKET_CHANNELS,
   TICKET_DELIVERY_CHANNELS,
+  TICKET_SEAT_CELLS,
   TICKET_STATUSES,
 } from './enums';
 
@@ -539,10 +540,13 @@ export interface TicketDetails {
   readonly contactPhone: string | null;
   readonly movieTitle: string;
   readonly ageRating: AgeRating;
+  /** The movie's poster as stored (WebP); `PrintableTicket.posterImage` is its printable copy. */
+  readonly poster: StoredImage | null;
   readonly theaterName: string;
   readonly theaterAddress: string;
   readonly theaterDistrict: string;
   readonly theaterCity: string;
+  readonly hallId: number;
   readonly hallName: string;
   readonly startsAt: Date;
   readonly endsAt: Date;
@@ -552,6 +556,65 @@ export interface TicketDetails {
   readonly admits: number;
   readonly total: Money;
   readonly qrCode: string;
+}
+
+export type TicketSeatCell = (typeof TICKET_SEAT_CELLS)[number];
+
+/** One row of the PDF ticket's seat map: cell `i` is seat number `i + 1`. */
+export interface TicketSeatMapRow {
+  readonly label: string;
+  readonly cells: readonly TicketSeatCell[];
+}
+
+/** The hall as the PDF ticket draws it: its rows front to back, and where the aisles fall. */
+export interface TicketSeatMap {
+  /** Seat numbers after which an aisle falls. */
+  readonly aisleAfter: readonly number[];
+  readonly rows: readonly TicketSeatMapRow[];
+}
+
+/** What the seat map is built from: a hall's grid and its aisles (`HallLayout` is one). */
+export interface TicketSeatMapLayout extends LayoutGrid {
+  readonly aisleAfter: readonly number[];
+}
+
+/**
+ * What the PDF ticket prints: the ticket's details, the poster as a JPEG (null when the movie
+ * has none or it could not be read in time) and the hall's seat map (null without a layout).
+ */
+export interface PrintableTicket extends TicketDetails {
+  readonly posterImage: Buffer | null;
+  readonly seatMap: TicketSeatMap | null;
+}
+
+/** The brand fonts the PDF ticket embeds, as TrueType files. */
+export interface TicketBrandFonts {
+  readonly display: Buffer;
+  readonly body: Buffer;
+  readonly bodyBold: Buffer;
+  readonly mono: Buffer;
+}
+
+/** How a piece of the PDF ticket's text is set: a registered font, its size, colour, tracking. */
+export interface TicketTextStyle {
+  readonly font: string;
+  readonly size: number;
+  readonly color: string;
+  /** Extra space between characters, in points. */
+  readonly spacing?: number;
+}
+
+/** One label and value pair of the PDF ticket's details. */
+export interface TicketField {
+  readonly label: string;
+  readonly value: string;
+  readonly style: TicketTextStyle;
+}
+
+/** Seats of one zone next to each other in label order, as the PDF ticket lists them. */
+export interface TicketSeatGroup {
+  readonly zone: Zone;
+  readonly labels: string[];
 }
 
 /** A file built on demand: the PDF ticket or the calendar file. */

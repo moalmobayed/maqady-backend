@@ -159,3 +159,6 @@ export const EDITED_FIELDS = [
 
 /** How a staff resend sends the tickets: by email and, with a phone on file, by SMS. */
 export const STAFF_TICKET_CHANNELS = ['email', 'sms'] as const;
+
+/** A cell of the PDF ticket's seat map: a seat of this booking, another seat, or no seat. */
+export const TICKET_SEAT_CELLS = ['booked', 'seat', 'gap'] as const;

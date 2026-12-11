@@ -86,6 +86,19 @@ export const STORAGE_CACHE_MAX_AGE_SECONDS = 31_536_000;
 /** How long one storage request may take before it counts as unavailable. */
 export const STORAGE_TIMEOUT_MS = 15_000;
 
+/**
+ * How long reading one stored file may take: a read serves a request in progress (the PDF
+ * ticket's poster), which goes on without the file rather than wait.
+ */
+export const STORAGE_READ_TIMEOUT_MS = 3_000;
+
+/** The variant a printable copy is made from (`printableImage()`), and its largest width. */
+export const PRINTABLE_IMAGE_VARIANT = 'medium';
+export const PRINTABLE_IMAGE_MAX_WIDTH = 300;
+
+/** JPEG quality of a printable copy: a poster on a PDF ticket. */
+export const PRINTABLE_JPEG_QUALITY = 82;
+
 /** Supabase Storage removes at most this many paths per request. */
 export const STORAGE_DELETE_BATCH = 1000;
 
