@@ -1,4 +1,9 @@
 import PDFDocument from 'pdfkit';
+// pdfkit loads its built-in fonts lazily through a `#standard-fonts/*` subpath import, which
+// Vercel's file tracer does not follow, so the deployed function shipped without them and every
+// ticket failed. Requiring the fonts the ticket uses by its public path makes the tracer ship them.
+import 'pdfkit/standard-fonts/Helvetica';
+import 'pdfkit/standard-fonts/HelveticaBold';
 import { create as createQrCode } from 'qrcode';
 import { formatMoneyDisplay } from '../../common/money/money';
 import { formatCairoDisplay } from '../../common/time/time';
