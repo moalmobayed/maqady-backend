@@ -4,6 +4,7 @@ import { type ValidationError, validateSync } from 'class-validator';
 import { RATE_LIMIT_NAMES } from '../rate-limit/enums';
 import { parseRateLimitRule, RATE_LIMIT_DEFINITIONS } from '../rate-limit/rate-limit.constants';
 import type { RateLimitName, RateLimitRule, RateLimitsConfig } from '../rate-limit/types';
+import { GMAIL_FROM_NAME } from './config.constants';
 import { EnvironmentVariables } from './environment-variables';
 import type { AppConfig, EmailConfig, LogLevel, StorageConfig } from './types';
 import { decodeSecret, splitList, trimTrailingSlashes } from './validators';
@@ -108,9 +109,21 @@ function storageFrom(variables: EnvironmentVariables, port: number): StorageConf
   };
 }
 
-/** The email driver and, for Resend, its key and sender (both validated as present above). */
+/** The email driver and its credentials and sender (validated as present above). */
 function emailFrom(variables: EnvironmentVariables): EmailConfig {
   if (variables.EMAIL_DRIVER === 'simulated') return { driver: 'simulated' };
+  if (variables.EMAIL_DRIVER === 'gmail') {
+    const { GMAIL_USER: user, GMAIL_APP_PASSWORD: password } = variables;
+    if (user === undefined || password === undefined) {
+      throw new ConfigValidationError(['GMAIL_USER and GMAIL_APP_PASSWORD are required for Gmail']);
+    }
+    return {
+      driver: 'gmail',
+      user,
+      appPassword: password.replace(/ /g, ''),
+      from: `${GMAIL_FROM_NAME} <${user}>`,
+    };
+  }
   const { RESEND_API_KEY: apiKey, EMAIL_FROM: from } = variables;
   if (apiKey === undefined || from === undefined) {
     throw new ConfigValidationError(['RESEND_API_KEY and EMAIL_FROM are required for Resend']);

@@ -35,7 +35,8 @@ export interface TicketsConfig {
 
 /**
  * How email is sent (ADR 0004). `simulated` records every email as sent without contacting
- * anyone (local runs, CI); `resend` sends through Resend's HTTP API.
+ * anyone (local runs, CI); `resend` sends through Resend's HTTP API; `gmail` sends through a
+ * Gmail account over SMTP, for when there is no domain to verify with Resend.
  */
 export type EmailConfig =
   | { readonly driver: 'simulated' }
@@ -44,6 +45,15 @@ export type EmailConfig =
       /** Resend API key; never logged. */
       readonly apiKey: string;
       /** `addr@domain` or `Name <addr@domain>`, on the domain verified in Resend. */
+      readonly from: string;
+    }
+  | {
+      readonly driver: 'gmail';
+      /** The Gmail account that sends, `account@gmail.com`. */
+      readonly user: string;
+      /** Its 16-letter app password, spaces removed; never logged. */
+      readonly appPassword: string;
+      /** `Maqady <account@gmail.com>`. */
       readonly from: string;
     };
 

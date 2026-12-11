@@ -1747,8 +1747,8 @@ Environment variables are validated at boot, and a missing or malformed value st
   `SUPABASE_SERVICE_ROLE_KEY` (both required for `supabase`), `STORAGE_BUCKET`, and for `local`
   `LOCAL_STORAGE_DIR` and `LOCAL_STORAGE_PUBLIC_URL`;
 - `FRONTEND_BASE_URL`, `CORS_ORIGINS`;
-- `EMAIL_DRIVER` (`resend` or `simulated`), and with `resend` also `RESEND_API_KEY` and
-  `EMAIL_FROM`;
+- `EMAIL_DRIVER` (`resend`, `gmail` or `simulated`), with `resend` also `RESEND_API_KEY` and
+  `EMAIL_FROM`, and with `gmail` also `GMAIL_USER` and `GMAIL_APP_PASSWORD`;
 - the rate limits;
 - `LOG_LEVEL`, `PORT`.
 
@@ -1838,6 +1838,9 @@ The testing policy in `CLAUDE.md` binds this section.
   Resend delivers only to the account owner's own address. Only production sends through the
   Resend team: message ids are the idempotency keys, and two databases' ids would collide.
   Local runs and CI use `EMAIL_DRIVER=simulated`.
+- **Gmail setup (no domain).** Create a Gmail account for Maqady, turn on 2-Step Verification,
+  create an app password, then set `EMAIL_DRIVER=gmail`, `GMAIL_USER` and `GMAIL_APP_PASSWORD`.
+  See the Gmail amendment to ADR 0004.
 - **Keep-alive (optional).** A daily scheduled GitHub Actions job calls `/health/ready`, so
   the Supabase project shows activity and isn't paused, and queued emails are drained. It
   affects availability only.

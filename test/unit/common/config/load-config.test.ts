@@ -238,7 +238,7 @@ describe('loadConfig', () => {
     ['FRONTEND_BASE_URL', 'https://maqady.example/?ref=mail', 'with no query or fragment'],
     ['FRONTEND_BASE_URL', 'https://maqady.example/#top', 'with no query or fragment'],
     ['FRONTEND_BASE_URL', 'https://user:pw@maqady.example', 'must be an http:// or https:// URL'],
-    ['EMAIL_DRIVER', 'smtp', 'must be one of resend, simulated'],
+    ['EMAIL_DRIVER', 'smtp', 'must be one of gmail, resend, simulated'],
   ])('rejects %s=%p', (name, value, message) => {
     const problems = problemsFor({ ...VALID_ENV, [name]: value });
     expect(problems).toHaveLength(1);
@@ -329,6 +329,55 @@ describe('loadConfig', () => {
     it('never echoes the Resend key when another variable is wrong', () => {
       const problems = problemsFor({ ...RESEND_ENV, PORT: 'x' });
       expect(problems.join('\n')).not.toContain(RESEND_KEY);
+    });
+
+    describe('gmail driver', () => {
+      const APP_PASSWORD = 'abcd efgh ijkl mnop';
+      const GMAIL_ENV = {
+        ...VALID_ENV,
+        EMAIL_DRIVER: 'gmail',
+        GMAIL_USER: 'maqady.tickets@gmail.com',
+        GMAIL_APP_PASSWORD: APP_PASSWORD,
+      };
+
+      it('reads the account, sends as "Maqady <account>" and drops the spaces Google shows', () => {
+        expect(loadConfig(GMAIL_ENV).email).toEqual({
+          driver: 'gmail',
+          user: 'maqady.tickets@gmail.com',
+          appPassword: 'abcdefghijklmnop',
+          from: 'Maqady <maqady.tickets@gmail.com>',
+        });
+        expect(
+          loadConfig({ ...GMAIL_ENV, GMAIL_APP_PASSWORD: 'abcdefghijklmnop' }).email,
+        ).toMatchObject({ appPassword: 'abcdefghijklmnop' });
+      });
+
+      it('refuses the gmail driver without its account or app password', () => {
+        expect(problemsFor({ ...VALID_ENV, EMAIL_DRIVER: 'gmail' })).toEqual([
+          'GMAIL_USER is required when EMAIL_DRIVER is gmail',
+          'GMAIL_APP_PASSWORD is required when EMAIL_DRIVER is gmail',
+        ]);
+      });
+
+      it('refuses a malformed account or app password without echoing the password', () => {
+        const badPassword = 'my-normal-password';
+        const problems = problemsFor({
+          ...GMAIL_ENV,
+          GMAIL_USER: 'Maqady <maqady.tickets@gmail.com>',
+          GMAIL_APP_PASSWORD: badPassword,
+        });
+        expect(problems).toEqual([
+          'GMAIL_USER must be a plain address such as maqady.tickets@gmail.com',
+          'GMAIL_APP_PASSWORD must be the 16-letter app password Google shows',
+        ]);
+        expect(problems.join('\n')).not.toContain(badPassword);
+      });
+
+      it('needs neither with another driver', () => {
+        expect(loadConfig({ ...VALID_ENV, GMAIL_USER: 'x' }).email).toEqual({
+          driver: 'simulated',
+        });
+      });
     });
   });
 

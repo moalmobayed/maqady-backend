@@ -166,6 +166,30 @@ export function IsEmailFrom(): PropertyDecorator {
   });
 }
 
+/** A bare mailbox address, `name@domain.tld`, with no display name. */
+export function IsMailboxAddress(): PropertyDecorator {
+  return ValidateBy({
+    name: 'isMailboxAddress',
+    validator: {
+      validate: (value: unknown) =>
+        typeof value === 'string' && /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(value),
+      defaultMessage: () => 'must be a plain address such as maqady.tickets@gmail.com',
+    },
+  });
+}
+
+/** A Google app password: 16 letters, optionally in the groups of four Google shows. Never echoed. */
+export function IsGoogleAppPassword(): PropertyDecorator {
+  return ValidateBy({
+    name: 'isGoogleAppPassword',
+    validator: {
+      validate: (value: unknown) =>
+        typeof value === 'string' && /^[a-z]{16}$/i.test(value.replace(/ /g, '')),
+      defaultMessage: () => 'must be the 16-letter app password Google shows',
+    },
+  });
+}
+
 /** An API key: non-empty, no whitespace. The value is never echoed. */
 export function IsApiKey(): PropertyDecorator {
   return ValidateBy({

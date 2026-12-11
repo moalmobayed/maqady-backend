@@ -23,6 +23,8 @@ import {
   IsApiKey,
   IsBaseUrl,
   IsEmailFrom,
+  IsGoogleAppPassword,
+  IsMailboxAddress,
   IsFrontendBaseUrl,
   IsOriginList,
   IsPostgresUrl,
@@ -174,6 +176,16 @@ export class EnvironmentVariables {
   @IsDefined({ message: 'is required when EMAIL_DRIVER is resend' })
   @IsEmailFrom()
   EMAIL_FROM?: string;
+
+  @ValidateIf((variables: EnvironmentVariables) => variables.EMAIL_DRIVER === 'gmail')
+  @IsDefined({ message: 'is required when EMAIL_DRIVER is gmail' })
+  @IsMailboxAddress()
+  GMAIL_USER?: string;
+
+  @ValidateIf((variables: EnvironmentVariables) => variables.EMAIL_DRIVER === 'gmail')
+  @IsDefined({ message: 'is required when EMAIL_DRIVER is gmail' })
+  @IsGoogleAppPassword()
+  GMAIL_APP_PASSWORD?: string;
 
   // Image storage (design §9, §14.5). No default driver: a deploy that forgot it must not write
   // to the host's ephemeral disk. The service role key is never echoed.

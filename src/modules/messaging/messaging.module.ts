@@ -9,6 +9,8 @@ import { RESEND_MIN_INTERVAL_MS } from './messaging.constants';
 import { OutboxDrainInterceptor } from './outbox-drain.interceptor';
 import { OutboxDrainService } from './outbox-drain.service';
 import { EmailSender } from './senders/email-sender';
+import { createGmailTransport } from './senders/gmail-transport';
+import { GmailEmailSender } from './senders/gmail-email.sender';
 import { ResendEmailSender } from './senders/resend-email.sender';
 import { SimulatedEmailSender } from './senders/simulated-email.sender';
 import { SimulatedSmsSender } from './senders/simulated-sms.sender';
@@ -31,17 +33,19 @@ import { SmsSender } from './senders/sms-sender';
     {
       provide: EmailSender,
       inject: [APP_CONFIG, Clock],
-      useFactory: (config: AppConfig, clock: Clock): EmailSender =>
-        config.email.driver === 'resend'
-          ? new ResendEmailSender(
-              {
-                apiKey: config.email.apiKey,
-                from: config.email.from,
-                minIntervalMs: RESEND_MIN_INTERVAL_MS,
-              },
-              clock,
-            )
-          : new SimulatedEmailSender(),
+      useFactory: (config: AppConfig, clock: Clock): EmailSender => {
+        const email = config.email;
+        if (email.driver === 'resend') {
+          return new ResendEmailSender(
+            { apiKey: email.apiKey, from: email.from, minIntervalMs: RESEND_MIN_INTERVAL_MS },
+            clock,
+          );
+        }
+        if (email.driver === 'gmail') {
+          return new GmailEmailSender({ from: email.from }, createGmailTransport(email), clock);
+        }
+        return new SimulatedEmailSender();
+      },
     },
     { provide: SmsSender, useClass: SimulatedSmsSender },
   ],

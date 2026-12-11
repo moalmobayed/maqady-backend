@@ -3,7 +3,7 @@ title: 0004 — Send email through Resend; keep SMS simulated
 status: Accepted
 date: 2026-10-20
 owner: Mohamed Tarek
-last_verified: 2026-10-20
+last_verified: 2026-12-11
 tags: [messaging, email, providers]
 ---
 
@@ -62,6 +62,17 @@ service that can text arbitrary numbers.
   is retried at most 10 times and then marked `failed` (`attempts_exhausted`); a refusal that can
   never succeed is marked `failed` at once. Nothing resends a `failed` message. See design §13.1
   and `docs/gh-3-messaging/spec.md` ("Decisions taken here").
+
+- **2026-12-11: a Gmail driver while there is no domain.** The owner has no domain to verify
+  with Resend, so `EMAIL_DRIVER=gmail` sends through a Gmail account dedicated to Maqady, over
+  SMTP (`smtp.gmail.com:465`) with an app password, behind the same `EmailSender` interface.
+  This takes up the "Gmail SMTP" alternative for now; Resend stays the target once a domain
+  exists, and switching back is a change of variables only. Trade-offs accepted: Gmail sends
+  about 500 emails a day (over it, an email waits for the next 00:00 UTC), mail from a Gmail
+  address is likelier to land in spam, and SMTP has no idempotency key, so a crash between
+  Gmail accepting an email and the outbox recording it can send that email twice. A wrong app
+  password is retried, so fixing it flushes the queue; other permanent SMTP refusals fail the
+  message.
 
 Sources: [Resend free tier summary](https://automationatlas.io/answers/resend-free-tier-explained-2026/),
 [Resend: sending with the test domain](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain).

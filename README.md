@@ -71,8 +71,9 @@ but never prints its value. `.env` is for local runs only; real environment vari
 | `DATA_ENCRYPTION_PREVIOUS_KEY` | yes, optional | After a key rotation, the old key; it only decrypts |
 | `QR_SIGNING_KEY` | yes | Signs ticket QR codes: base64 of at least 32 bytes, different from the JWT secrets and the encryption keys. Rotating it voids every issued QR code. Generate with `openssl rand -base64 32` |
 | `FRONTEND_BASE_URL` | yes | Where email links point, for example `https://maqady.example`; no query, a trailing `/` is dropped |
-| `EMAIL_DRIVER` | yes | `simulated` (every email recorded as sent, nothing leaves; local runs and CI) or `resend` ([ADR 0004](docs/adr/0004-email-through-resend.md)) |
+| `EMAIL_DRIVER` | yes | `simulated` (every email recorded as sent, nothing leaves; local runs and CI), `resend`, or `gmail` ([ADR 0004](docs/adr/0004-email-through-resend.md)) |
 | `RESEND_API_KEY`, `EMAIL_FROM` | with `resend` | The Resend API key (never logged) and the sender on the verified domain, `tickets@maqady.example` or `Maqady <tickets@maqady.example>` |
+| `GMAIL_USER`, `GMAIL_APP_PASSWORD` | with `gmail` | The Gmail account that sends (`maqady.tickets@gmail.com`; emails come from `Maqady <that address>`) and its 16-letter app password (never logged) |
 | `STORAGE_DRIVER` | yes | Where uploaded images go: `supabase` (every deployed environment) or `local` (development and tests). Required, no default |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | for `supabase` | The project URL (`https://<ref>.supabase.co`, no trailing slash) and the service role key, which never leaves the server |
 | `STORAGE_BUCKET` | yes, optional | The public-read Supabase bucket. Default `media` |
@@ -96,6 +97,12 @@ but never prints its value. `.env` is for local runs only; real environment vari
   00:00 UTC.
 - **One sending environment per Resend team.** The message id is Resend's idempotency key, so two
   databases sending through the same team would collide. Only production uses `resend`.
+- With `EMAIL_DRIVER=gmail`, email goes through a Gmail account dedicated to Maqady over SMTP, for
+  when there is no domain to verify with Resend. Turn on 2-Step Verification for the account,
+  create an app password (Google Account → Security → App passwords) and set `GMAIL_USER` and
+  `GMAIL_APP_PASSWORD`. Gmail sends about 500 emails a day; over that, emails wait for the next
+  00:00 UTC. Gmail mail is likelier to land in spam than mail from a verified domain, and SMTP
+  has no idempotency key, so a crash between sending and recording can send an email twice.
 - SMS is always simulated.
 - Admins read every message at `GET /api/v1/admin/messages` (the Message log); it shows the
   stored, redacted copies only.

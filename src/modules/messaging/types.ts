@@ -201,6 +201,45 @@ export interface ResendSenderOptions {
   readonly minIntervalMs: number;
 }
 
+export interface GmailSenderOptions {
+  /** `Maqady <account@gmail.com>`: Gmail sends only as the signed-in account. */
+  readonly from: string;
+}
+
+/** The Gmail account the SMTP transport signs in as. */
+export interface GmailAccount {
+  readonly user: string;
+  /** The app password, spaces removed; never logged. */
+  readonly appPassword: string;
+}
+
+/** One email as handed to the SMTP transport. */
+export interface OutgoingMail {
+  readonly from: string;
+  readonly to: string;
+  readonly subject: string;
+  readonly text: string;
+  readonly html: string;
+}
+
+/** What the SMTP transport reports for an accepted email. */
+export interface MailTransportInfo {
+  readonly messageId?: string;
+  readonly rejected?: readonly unknown[];
+}
+
+/** The part of a nodemailer transport `GmailEmailSender` uses; unit tests pass a fake. */
+export interface MailTransport {
+  sendMail(mail: OutgoingMail): Promise<MailTransportInfo>;
+}
+
+/** The fields of a nodemailer error that decide the outcome. */
+export interface SmtpErrorFields {
+  readonly code?: unknown;
+  readonly responseCode?: unknown;
+  readonly response?: unknown;
+}
+
 /** One message's result inside a drain, for the counts and the log line. */
 export interface DeliveryRecord {
   readonly outcome: SendOutcomeKind | 'failed';

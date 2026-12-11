@@ -63,6 +63,19 @@ export const RESEND_TIMEOUT_MS = 10_000;
 /** Resend's default rate limit is 2 requests per second; calls are spaced to stay under it. */
 export const RESEND_MIN_INTERVAL_MS = 500;
 
+/** Gmail's SMTP server, over implicit TLS (`EMAIL_DRIVER=gmail`). */
+export const GMAIL_SMTP_HOST = 'smtp.gmail.com';
+export const GMAIL_SMTP_PORT = 465;
+
+/** A Gmail connection or reply that takes longer is abandoned and retried later. */
+export const GMAIL_TIMEOUT_MS = 10_000;
+
+/** Gmail's "daily user sending limit exceeded" reply (enhanced status 5.4.5). */
+export const GMAIL_DAILY_LIMIT_PATTERN = /\b5\.4\.5\b|daily user sending limit/i;
+
+/** SMTP replies that mean the account or app password was refused. */
+export const SMTP_AUTH_RESPONSE_CODES: ReadonlySet<number> = new Set([530, 534, 535]);
+
 /** A 429 without a usable `Retry-After` waits this long; a usable one is clamped to the range. */
 export const DEFAULT_RETRY_AFTER_SECONDS = 60;
 export const MIN_RETRY_AFTER_SECONDS = 1;
