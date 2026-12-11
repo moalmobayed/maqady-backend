@@ -65,11 +65,44 @@ export interface MessageTemplate<P extends TemplateParams<P>> {
 /** A template as the registry keeps it, its parameters already checked at queue time. */
 export type RegisteredTemplate = MessageTemplate<Record<string, JsonValue>>;
 
-/** What `renderSimpleHtml()` lays out: a heading, paragraphs and an optional action link. */
+/** A link a branded email shows: a button label, or the words before a written-out URL. */
+export interface EmailLink {
+  readonly label: string;
+  readonly url: string;
+}
+
+/** One label and value row in a branded email's details box, such as `Seats · F7, F8`. */
+export interface EmailDetail {
+  readonly label: string;
+  readonly value: string;
+  /** Set in the mono face, as references are on the site and the PDF ticket. */
+  readonly mono?: boolean;
+}
+
+/**
+ * What `renderSimpleHtml()` lays out in the Maqady email (design §13.1): the wordmark header, an
+ * optional mono eyebrow beside it, a heading, paragraphs, optional detail rows, an optional button with its
+ * URL written out under it, optional notes and a written-out link, then the footer.
+ */
 export interface SimpleHtmlContent {
+  /** The document `<title>`; usually the subject. */
+  readonly title: string;
+  /** The hidden preview text inboxes show after the subject. */
+  readonly preheader: string;
+  /** A short uppercase mono label at the right of the header band, such as `E-ticket`. */
+  readonly eyebrow?: string;
   readonly heading: string;
   readonly paragraphs: readonly string[];
-  readonly action?: { readonly label: string; readonly url: string };
+  readonly details?: readonly EmailDetail[];
+  readonly action?: EmailLink;
+  /** Paragraphs after the button. */
+  readonly notes?: readonly string[];
+  /** A secondary link, written out as `label: <url>`. */
+  readonly moreLink?: EmailLink;
+  /** The frontend's home page (`links.page('/')`); the footer shows its host. */
+  readonly siteUrl: string;
+  /** One line in the footer saying why the recipient got the email. */
+  readonly reason: string;
 }
 
 /** The rows a message relates to, shown in the Message log; their foreign keys come later. */

@@ -1,4 +1,4 @@
-import { renderSimpleHtml } from '../../messaging/simple-html';
+import { renderEmailFooterText, renderSimpleHtml } from '../../messaging/simple-html';
 import type { MessageTemplate } from '../../messaging/types';
 import { MY_BOOKINGS_PATH } from '../bookings.constants';
 import type { ShowtimeCancelledParams } from '../types';
@@ -29,13 +29,33 @@ export const showtimeCancelledTemplate: MessageTemplate<ShowtimeCancelledParams>
             `${params.counterAmount} is waiting for you at the box office of ${params.theaterName}.`,
           ]),
     ];
+    const subject = `Cancelled: ${params.movieTitle} on ${params.startsAt}`;
+    const site = links.page('/');
+    const reason =
+      "You're getting this because you have a booking on Maqady with this email address.";
     return {
-      subject: `Cancelled: ${params.movieTitle} on ${params.startsAt}`,
-      text: [greeting, cancelled, refunded, ...where, `Your booking: ${booking}`].join('\n\n'),
+      subject,
+      text: [
+        greeting,
+        cancelled,
+        refunded,
+        ...where,
+        `Your booking: ${booking}`,
+        renderEmailFooterText(site, reason),
+      ].join('\n\n'),
       html: renderSimpleHtml({
+        title: subject,
+        preheader: `The showtime is cancelled. ${refunded}`,
+        eyebrow: 'Cancelled',
         heading: `${params.movieTitle} is cancelled`,
         paragraphs: [greeting, cancelled, refunded, ...where],
+        details: [
+          { label: 'Booking', value: params.reference, mono: true },
+          { label: 'Refund', value: params.amount },
+        ],
         action: { label: 'View booking', url: booking },
+        siteUrl: site,
+        reason,
       }),
     };
   },

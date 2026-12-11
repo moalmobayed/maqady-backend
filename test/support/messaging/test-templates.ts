@@ -16,9 +16,13 @@ export const oneTimeLinkTemplate: MessageTemplate<OneTimeLinkParams> = {
       subject: `Confirm your email, ${name}`,
       text: `Hello ${name},\n\nConfirm your email: ${link}\n\nThe link works once, for 24 hours.`,
       html: renderSimpleHtml({
+        title: `Confirm your email, ${name}`,
+        preheader: 'Confirm your email address.',
         heading: `Hello ${name}`,
         paragraphs: ['Confirm your email address. The link works once, for 24 hours.'],
         action: { label: 'Confirm email', url: link },
+        siteUrl: links.page('/'),
+        reason: "You're getting this because a test queued it.",
       }),
     };
   },

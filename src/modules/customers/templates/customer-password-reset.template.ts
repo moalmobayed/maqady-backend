@@ -1,4 +1,4 @@
-import { renderSimpleHtml } from '../../messaging/simple-html';
+import { renderEmailFooterText, renderSimpleHtml } from '../../messaging/simple-html';
 import type { MessageTemplate } from '../../messaging/types';
 import { RESET_PASSWORD_PATH } from '../customers.constants';
 import type { CustomerPasswordResetParams } from '../types';
@@ -17,18 +17,29 @@ export const customerPasswordResetTemplate: MessageTemplate<CustomerPasswordRese
     const intro = 'We received a request to reset your Maqady password.';
     const validity = 'This link works once, for 1 hour.';
     const ignore = "If you didn't ask for this, ignore this email; your password stays the same.";
+    const subject = 'Reset your Maqady password';
+    const site = links.page('/');
+    const reason =
+      "You're getting this because a password reset was requested for your Maqady account.";
     return {
-      subject: 'Reset your Maqady password',
+      subject,
       text: [
         `Hello ${fullName},`,
         `${intro} ${validity}`,
         `Set a new password: ${link}`,
         ignore,
+        renderEmailFooterText(site, reason),
       ].join('\n\n'),
       html: renderSimpleHtml({
+        title: subject,
+        preheader: `Set a new password for your Maqady account. ${validity}`,
+        eyebrow: 'Password reset',
         heading: `Hello ${fullName}`,
-        paragraphs: [`${intro} ${validity}`, ignore],
+        paragraphs: [`${intro} ${validity}`],
         action: { label: 'Set a new password', url: link },
+        notes: [ignore],
+        siteUrl: site,
+        reason,
       }),
     };
   },

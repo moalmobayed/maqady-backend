@@ -1,4 +1,4 @@
-import { renderSimpleHtml } from '../../messaging/simple-html';
+import { renderEmailFooterText, renderSimpleHtml } from '../../messaging/simple-html';
 import type { MessageTemplate } from '../../messaging/types';
 import { MY_BOOKINGS_PATH, TICKET_LINK_PATH } from '../bookings.constants';
 import type { BookingTicketsParams } from '../types';
@@ -30,22 +30,44 @@ export const bookingTicketsTemplate: MessageTemplate<BookingTicketsParams> = {
       `Admits ${params.admits} · Total paid ${params.total}`,
     ];
     const entrance = `Show the ticket QR code at the entrance. It admits ${params.admits}.`;
-    const manage = `Your booking, the PDF ticket and "Add to calendar": ${booking}`;
+    const manageLabel = 'Your booking, the PDF ticket and "Add to calendar"';
+    const subject = `Your Maqady tickets · ${params.reference}`;
+    const site = links.page('/');
+    const reason =
+      "You're getting this because tickets were booked on Maqady with this email address.";
     return {
-      subject: `Your Maqady tickets · ${params.reference}`,
+      subject,
       text: [
         greeting,
         confirmed,
         details.join('\n'),
         `Your ticket QR code: ${ticket}`,
         entrance,
-        manage,
+        `${manageLabel}: ${booking}`,
         POLICY,
+        renderEmailFooterText(site, reason),
       ].join('\n\n'),
       html: renderSimpleHtml({
+        title: subject,
+        preheader: `${params.movieTitle} · ${params.startsAt} · ${params.theaterName} · Seats ${params.seats}`,
+        eyebrow: 'E-ticket',
         heading: `Your tickets for ${params.movieTitle}`,
-        paragraphs: [greeting, confirmed, ...details, entrance, manage, POLICY],
+        paragraphs: [greeting, confirmed],
+        details: [
+          { label: 'Movie', value: `${params.movieTitle} (${params.ageRating})` },
+          { label: 'When', value: params.startsAt },
+          { label: 'Cinema', value: `${params.theaterName}, ${params.theaterAddress}` },
+          { label: 'Hall', value: params.hallName },
+          { label: 'Seats', value: params.seats },
+          { label: 'Admits', value: String(params.admits) },
+          { label: 'Total paid', value: params.total },
+          { label: 'Booking', value: params.reference, mono: true },
+        ],
         action: { label: 'Show ticket QR code', url: ticket },
+        notes: [entrance, POLICY],
+        moreLink: { label: manageLabel, url: booking },
+        siteUrl: site,
+        reason,
       }),
     };
   },

@@ -56,6 +56,25 @@ describe('the tickets messages (design 7.9, 13.1)', () => {
     }
   });
 
+  it('lays the booking out as detail rows in the HTML, the reference in the mono face', () => {
+    const html = bookingTicketsTemplate.render(PARAMS, deliveryLinks(BASE)).html!;
+    for (const [label, value] of [
+      ['Movie', 'The Nile Light (12+)'],
+      ['When', 'Fri 16 Oct 2026, 19:30'],
+      ['Cinema', 'Zamalek, 26th of July St, Zamalek, Cairo'],
+      ['Hall', 'Hall 1'],
+      ['Seats', 'F7, F8'],
+      ['Admits', '2'],
+      ['Total paid', 'EGP 380'],
+    ] as const) {
+      expect(html).toMatch(
+        new RegExp(`>${label}</td><td[^>]*>${value.replace(/[()+]/g, '\\$&')}</td>`),
+      );
+    }
+    expect(html).toMatch(/>Booking<\/td><td[^>]*JetBrains Mono[^>]*>MQ-7K3P9Q<\/td>/);
+    expect(html).toContain(`&quot;Add to calendar&quot;: <a href="${BASE}/my-bookings/MQ-7K3P9Q"`);
+  });
+
   it('greets a booking without a contact name plainly', () => {
     const sent = bookingTicketsTemplate.render(
       { ...PARAMS, customerName: null },
